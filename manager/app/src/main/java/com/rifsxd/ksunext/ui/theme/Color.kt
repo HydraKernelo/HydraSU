@@ -2,19 +2,47 @@ package com.rifsxd.ksunext.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val PRIMARY = Color(0xFF8AADF4)           // Catppuccin Blue
-val PRIMARY_LIGHT = Color(0xFFB7BDF8)     // Catppuccin Lavender
-val SECONDARY_LIGHT = Color(0xFFA6DA95)   // Catppuccin Green
+// Neutral Dark Palette (Scheme B - Obsidian)
+val DARK_BG = Color(0xFF0B0D10)
+val DARK_SURFACE_LOWEST = Color(0xFF080A0D)
+val DARK_SURFACE_LOW = Color(0xFF111419)
+val DARK_SURFACE = Color(0xFF161A20)
+val DARK_SURFACE_HIGH = Color(0xFF1E232B)
+val DARK_SURFACE_HIGHEST = Color(0xFF262C36)
+val DARK_ON_SURFACE = Color(0xFFF2F4F7)
+val DARK_ON_SURFACE_VARIANT = Color(0xFF949CA8)
+val DARK_OUTLINE = Color(0xFF38404D)
+val DARK_OUTLINE_VARIANT = Color(0xFF232832)
 
-val PRIMARY_DARK = Color(0xFF7DC4E4)      // Catppuccin Sky
-val SECONDARY_DARK = Color(0xFFF5BDE6)    // Catppuccin Pink
+// Neutral Light Palette (Scheme B)
+val LIGHT_BG = Color(0xFFF6F7F9)
+val LIGHT_SURFACE_LOWEST = Color(0xFFFFFFFF)
+val LIGHT_SURFACE_LOW = Color(0xFFF2F4F7)
+val LIGHT_SURFACE = Color(0xFFFFFFFF)
+val LIGHT_SURFACE_HIGH = Color(0xFFECEFF4)
+val LIGHT_SURFACE_HIGHEST = Color(0xFFE2E6ED)
+val LIGHT_ON_SURFACE = Color(0xFF111419)
+val LIGHT_ON_SURFACE_VARIANT = Color(0xFF5A6270)
+val LIGHT_OUTLINE = Color(0xFFC4CAD4)
+val LIGHT_OUTLINE_VARIANT = Color(0xFFDFE3EA)
 
-val AMOLED_BLACK = Color(0xFF000000)      // Pure black for AMOLED
+// Single restrained brand accent (Hydra Slate Blue)
+val HYDRA_ACCENT_DARK = Color(0xFF6CAAD8)
+val HYDRA_ACCENT_LIGHT = Color(0xFF17303F)
 
-val DARK_PURPLE = Color(0xFF6E6CB6)       // Catppuccin Mauve (dark purple)
-val DARK_GREY = Color(0xFF363A4F)         // Catppuccin Surface (dark grey)
+val AMOLED_BLACK = Color(0xFF000000)
 
-val GREEN = Color(0xFF4CAF50)             // Green
-val RED = Color(0xFFF44336)               // Red
-val YELLOW = Color(0xFFFFEB3B)            // Yellow
-val ORANGE = Color(0xFFFF9800)            // Orange
+// Legacy compatibility tokens mapped to neutral/single-accent palette
+val PRIMARY = DARK_ON_SURFACE
+val PRIMARY_LIGHT = LIGHT_ON_SURFACE
+val SECONDARY_LIGHT = HYDRA_ACCENT_LIGHT
+val PRIMARY_DARK = HYDRA_ACCENT_DARK
+val SECONDARY_DARK = HYDRA_ACCENT_DARK
+
+val DARK_PURPLE = Color(0xFF262C36)
+val DARK_GREY = Color(0xFF161A20)
+
+val GREEN = Color(0xFF949CA8)
+val RED = Color(0xFFCFD6DF)
+val YELLOW = Color(0xFFB4BCC8)
+val ORANGE = Color(0xFF949CA8)

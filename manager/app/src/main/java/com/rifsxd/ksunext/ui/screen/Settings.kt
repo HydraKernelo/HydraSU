@@ -4,12 +4,12 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.system.OsConstants
-import androidx.compose.material.icons.filled.RadioButtonChecked
-import androidx.compose.material.icons.filled.Memory
-import androidx.compose.material.icons.filled.VisibilityOff
-import androidx.compose.material.icons.filled.Build
-import androidx.compose.material.icons.filled.Language
-import androidx.compose.material.icons.filled.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.RadioButtonChecked
+import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material.icons.outlined.Build
+import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -21,14 +21,13 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.Article
-import androidx.compose.material.icons.automirrored.filled.Undo
-import androidx.compose.material.icons.filled.*
+import androidx.compose.material.icons.automirrored.outlined.Article
+import androidx.compose.material.icons.automirrored.outlined.Undo
+import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -96,7 +95,7 @@ fun SettingScreen(navigator: DestinationsNavigator) {
     val navBarEnabled = LocalNavBarEnabled.current
     val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
     val navBarPadding =
-        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
+        WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 96.dp
 
     val bottomBarScrollState = LocalScrollState.current
     val bottomBarScrollConnection = if (bottomBarScrollState != null) {
@@ -234,10 +233,15 @@ private fun KernelFeaturesCard(
     val selinuxHideSupported = selinuxHideStatus == "supported"
     val avcSpoofSupported = avcSpoofStatus == "supported"
 
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             val parasiteCtx = androidx.compose.ui.platform.LocalContext.current
             var parasiteEnabled by rememberSaveable {
@@ -247,11 +251,11 @@ private fun KernelFeaturesCard(
                 )
             }
             SwitchItem(
-                icon = Icons.Filled.Language,
+                icon = Icons.Outlined.Language,
                 title = "寄生工作台 (PWA 控制台)",
                 summary = "浏览器访问 http://127.0.0.1:38214 · 关闭将停止本地服务",
                 checked = parasiteEnabled,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 // 与极致隐藏互斥：开启寄生前检查
@@ -281,11 +285,11 @@ private fun KernelFeaturesCard(
             var ultOn by rememberSaveable { mutableStateOf(ultPrefs.getBoolean("enabled", false)) }
             var ultBusy by rememberSaveable { mutableStateOf(false) }
             SwitchItem(
-                icon = Icons.Filled.Security,
+                icon = Icons.Outlined.Security,
                 title = "极致隐藏 · 无管理器模式",
                 summary = "自动刷入双内置模块 · 删除管理器后浏览器管理 root · 与寄生工作台互斥",
                 checked = ultOn,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 if (ultBusy) {
@@ -301,8 +305,8 @@ private fun KernelFeaturesCard(
                         .setTitle("极致隐藏 · 无管理器模式")
                         .setMessage("开启后 HydraSU 将从桌面消失，root 管理全部在浏览器完成。\n\n" +
                                 "将自动刷入两个内置模块：\n" +
-                                "① AutoStart —— 开机自检，静默接管本地服务\n" +
-                                "② 独立控制台 —— 无管理器全功能控制台（root 授权 / 模块 / 日志 / 终端）\n\n" +
+                                "1. AutoStart —— 开机自检，静默接管本地服务\n" +
+                                "2. 独立控制台 —— 无管理器全功能控制台（root 授权 / 模块 / 日志 / 终端）\n\n" +
                                 "使用流程：\n" +
                                 "1. 确认刷入并重启\n" +
                                 "2. 重启后回到本页，记下「控制台访问密钥」并复制完整地址保存（Token 务必记住）\n" +
@@ -371,11 +375,11 @@ private fun KernelFeaturesCard(
             }
 
             SwitchItem(
-                icon = Icons.Filled.Build,
+                icon = Icons.Outlined.Build,
                 title = "隐匿伪装 · 系统更新外观",
                 summary = "桌面图标与名称变为「系统更新」，关闭即恢复 HydraSU",
                 checked = disguiseOn,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 stealthPrefs.edit().putBoolean("disguise", it).apply()
@@ -385,11 +389,11 @@ private fun KernelFeaturesCard(
             }
 
             SwitchItem(
-                icon = Icons.Filled.VisibilityOff,
+                icon = Icons.Outlined.VisibilityOff,
                 title = "隐藏桌面图标",
                 summary = "桌面无入口 · 通过浏览器寄生控制台管理",
                 checked = iconHidden,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 stealthPrefs.edit().putBoolean("noicon", it).apply()
@@ -423,11 +427,11 @@ private fun KernelFeaturesCard(
                 }
             }
             SwitchItem(
-                icon = Icons.Filled.Memory,
+                icon = Icons.Outlined.Memory,
                 title = "隐藏内核名字",
                 summary = "开启后重启生效 · 未自定义时按内核版本自动生成标准命名 · 默认关闭",
                 checked = unameHide,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 val okw = writeCfg("uname_hide", if (it) "1" else "0")
@@ -473,60 +477,84 @@ private fun KernelFeaturesCard(
                 }
             }
 
-            OutlinedTextField(
-                value = unameName,
-                onValueChange = { unameName = it },
-                label = { Text("自定义内核名（留空 = 自动生成）") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Button(onClick = {
-                val okw = writeCfg("uname_name", unameName)
-                Toast.makeText(stealthCtx,
-                    if (okw) "已保存 · 重启后生效" else "写入失败（root shell 异常）",
-                    Toast.LENGTH_LONG).show()
-            }) { Text("保存内核名") }
-
-            // ---- 寄生控制台 Token ----
-            var hydraToken by rememberSaveable { mutableStateOf("") }
-            LaunchedEffect(Unit) {
-                withContext(Dispatchers.IO) {
-                    hydraToken = Shell.cmd("cat /data/adb/hydra/token 2>/dev/null")
-                        .exec().out.joinToString("").trim()
-                }
-            }
-            OutlinedTextField(
-                value = hydraToken,
-                onValueChange = { },
-                label = { Text("寄生控制台访问密钥") },
-                singleLine = true,
-                readOnly = true,
-                modifier = Modifier.fillMaxWidth()
-            )
-            Button(onClick = {
-                val full = "http://127.0.0.1:38214/" + hydraToken + "/"
-                val cb = stealthCtx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                cb.setPrimaryClip(android.content.ClipData.newPlainText("hydra_url", full))
-                Toast.makeText(stealthCtx, "完整地址已复制，粘贴到浏览器打开", Toast.LENGTH_LONG).show()
-            }) { Text("复制完整地址") }
-            Button(onClick = {
-                try {
-                    val full = "http://127.0.0.1:38214/" + hydraToken + "/"
-                    stealthCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                        android.net.Uri.parse(full)))
-                } catch (e: Exception) {
-                    Toast.makeText(stealthCtx, "没有可用浏览器", Toast.LENGTH_SHORT).show()
-                }
-            }) { Text("在浏览器打开控制台") }
-
-
-            if (!unameLoaded) {
-                Text(
-                    text = "配置读取中…",
-                    style = MaterialTheme.typography.labelSmall,
-                    color = MaterialTheme.colorScheme.outline,
-                    modifier = Modifier.padding(top = 2.dp)
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = unameName,
+                    onValueChange = { unameName = it },
+                    label = { Text("自定义内核名（留空 = 自动生成）") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.fillMaxWidth()
                 )
+                Button(
+                    onClick = {
+                        val okw = writeCfg("uname_name", unameName)
+                        Toast.makeText(stealthCtx,
+                            if (okw) "已保存 · 重启后生效" else "写入失败（root shell 异常）",
+                            Toast.LENGTH_LONG).show()
+                    },
+                    shape = RoundedCornerShape(6.dp)
+                ) { Text("保存内核名") }
+
+                Spacer(modifier = Modifier.height(4.dp))
+
+                // ---- 寄生控制台 Token ----
+                var hydraToken by rememberSaveable { mutableStateOf("") }
+                LaunchedEffect(Unit) {
+                    withContext(Dispatchers.IO) {
+                        hydraToken = Shell.cmd("cat /data/adb/hydra/token 2>/dev/null")
+                            .exec().out.joinToString("").trim()
+                    }
+                }
+                OutlinedTextField(
+                    value = hydraToken,
+                    onValueChange = { },
+                    label = { Text("寄生控制台访问密钥") },
+                    singleLine = true,
+                    readOnly = true,
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    Button(
+                        onClick = {
+                            val full = "http://127.0.0.1:38214/" + hydraToken + "/"
+                            val cb = stealthCtx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
+                            cb.setPrimaryClip(android.content.ClipData.newPlainText("hydra_url", full))
+                            Toast.makeText(stealthCtx, "完整地址已复制，粘贴到浏览器打开", Toast.LENGTH_LONG).show()
+                        },
+                        shape = RoundedCornerShape(6.dp)
+                    ) { Text("复制完整地址") }
+                    OutlinedButton(
+                        onClick = {
+                            try {
+                                val full = "http://127.0.0.1:38214/" + hydraToken + "/"
+                                stealthCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
+                                    android.net.Uri.parse(full)))
+                            } catch (e: Exception) {
+                                Toast.makeText(stealthCtx, "没有可用浏览器", Toast.LENGTH_SHORT).show()
+                            }
+                        },
+                        shape = RoundedCornerShape(6.dp)
+                    ) { Text("在浏览器打开控制台") }
+                }
+
+                if (!unameLoaded) {
+                    Text(
+                        text = "配置读取中…",
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(top = 4.dp)
+                    )
+                }
             }
 
             var umountChecked by rememberSaveable {
@@ -534,11 +562,11 @@ private fun KernelFeaturesCard(
             }
 
             SwitchItem(
-                icon = Icons.Filled.FolderDelete,
+                icon = Icons.Outlined.FolderDelete,
                 title = stringResource(R.string.settings_umount_modules_default),
                 summary = stringResource(R.string.settings_umount_modules_default_summary),
                 checked = umountChecked,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 if (Natives.setDefaultUmountModules(it)) {
@@ -550,7 +578,7 @@ private fun KernelFeaturesCard(
                 mutableStateOf(Natives.isSuEnabled())
             }
             SwitchItem(
-                icon = Icons.Filled.RemoveModerator,
+                icon = Icons.Outlined.RemoveModerator,
                 title = stringResource(R.string.settings_enable_su),
                 summary = if (suCompatSupported) {
                     stringResource(R.string.settings_enable_su_summary)
@@ -559,7 +587,7 @@ private fun KernelFeaturesCard(
                 },
                 checked = isSuEnabled,
                 enabled = suCompatSupported,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
                 val prefsLocal = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -574,7 +602,7 @@ private fun KernelFeaturesCard(
                 mutableStateOf(Natives.isKernelUmountEnabled())
             }
             SwitchItem(
-                icon = Icons.Filled.RemoveCircle,
+                icon = Icons.Outlined.RemoveCircle,
                 title = stringResource(id = R.string.settings_enable_kernel_umount),
                 summary = if (kernelUmountSupported) {
                     stringResource(id = R.string.settings_enable_kernel_umount_summary)
@@ -583,7 +611,7 @@ private fun KernelFeaturesCard(
                 },
                 checked = isKernelUmountEnabled,
                 enabled = kernelUmountSupported,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
                 val prefsLocal = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -600,12 +628,12 @@ private fun KernelFeaturesCard(
                 else -> stringResource(id = R.string.settings_sulog_summary)
             }
             SwitchItem(
-                icon = Icons.AutoMirrored.Filled.Article,
+                icon = Icons.AutoMirrored.Outlined.Article,
                 title = stringResource(id = R.string.settings_sulog),
                 summary = sulogSummary,
                 checked = isSulogEnabled,
                 enabled = sulogSupported,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
                 if (execKsud("feature set sulog ${if (checked) 1 else 0}", true)) {
@@ -618,7 +646,7 @@ private fun KernelFeaturesCard(
                 mutableStateOf(Natives.isAdbRootEnabled())
             }
             SwitchItem(
-                icon = Icons.Filled.Usb,
+                icon = Icons.Outlined.Usb,
                 title = stringResource(id = R.string.settings_adb_root),
                 summary = if (adbRootSupported) {
                     stringResource(id = R.string.settings_adb_root_summary)
@@ -627,7 +655,7 @@ private fun KernelFeaturesCard(
                 },
                 checked = isAdbRootEnabled,
                 enabled = adbRootSupported,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
                 val prefsLocal = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -643,7 +671,7 @@ private fun KernelFeaturesCard(
                 mutableStateOf(Natives.isSelinuxHideEnabled())
             }
             SwitchItem(
-                icon = Icons.Filled.Policy,
+                icon = Icons.Outlined.Policy,
                 title = stringResource(id = R.string.settings_selinux_hide),
                 summary = if (selinuxHideSupported) {
                     stringResource(id = R.string.settings_selinux_hide_summary)
@@ -652,7 +680,7 @@ private fun KernelFeaturesCard(
                 },
                 checked = isSelinuxHideEnabled,
                 enabled = selinuxHideSupported,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
                 scope.launch(Dispatchers.IO) {
@@ -688,7 +716,7 @@ private fun KernelFeaturesCard(
                 mutableStateOf(Natives.isAvcSpoofEnabled())
             }
             SwitchItem(
-                icon = Icons.Filled.Shield,
+                icon = Icons.Outlined.Shield,
                 title = stringResource(id = R.string.settings_enable_avc_spoof),
                 summary = if (avcSpoofSupported) {
                     stringResource(id = R.string.settings_enable_avc_spoof_summary)
@@ -697,7 +725,7 @@ private fun KernelFeaturesCard(
                 },
                 checked = isAvcSpoofEnabled,
                 enabled = avcSpoofSupported,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
                 val prefsLocal = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -716,21 +744,26 @@ private fun SecurityCard(
     navigator: DestinationsNavigator,
     loadingDialog: LoadingDialogHandle
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             var isSelinuxPermissive by rememberSaveable {
                 mutableStateOf(getSelinuxEnforce() == false)
             }
 
             SwitchItem(
-                icon = Icons.Filled.Security,
+                icon = Icons.Outlined.Security,
                 title = stringResource(R.string.set_selinux),
                 summary = stringResource(R.string.set_selinux_summary),
                 checked = isSelinuxPermissive,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
                 val shouldEnforce = !checked
@@ -742,10 +775,9 @@ private fun SecurityCard(
             ListItem(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
                     .clickable { navigator.navigate(AppProfileTemplateScreenDestination) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Filled.Fence, null) },
+                leadingContent = { Icon(Icons.Outlined.Fence, null) },
                 headlineContent = {
                     Text(
                         text = stringResource(R.string.settings_profile_template),
@@ -761,10 +793,9 @@ private fun SecurityCard(
             ListItem(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
                     .clickable { navigator.navigate(BackupRestoreScreenDestination) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Filled.Backup, null) },
+                leadingContent = { Icon(Icons.Outlined.Backup, null) },
                 headlineContent = {
                     Text(
                         text = stringResource(R.string.backup_restore),
@@ -777,10 +808,9 @@ private fun SecurityCard(
             ListItem(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
                     .clickable { navigator.navigate(DeveloperScreenDestination) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Filled.DeveloperBoard, null) },
+                leadingContent = { Icon(Icons.Outlined.DeveloperBoard, null) },
                 headlineContent = {
                     Text(
                         text = stringResource(R.string.developer),
@@ -794,7 +824,7 @@ private fun SecurityCard(
                 UninstallItem(
                     navigator = navigator,
                     withLoading = { loadingDialog.withLoading(it) },
-                    modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
+                    modifier = Modifier.fillMaxWidth()
                 )
             }
         }
@@ -812,21 +842,26 @@ private fun AppSettingsCard(
     context: android.content.Context,
     isUnrooted: Boolean
 ) {
-    Card(modifier = Modifier.fillMaxWidth()) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    ) {
         Column(
-            modifier = Modifier.padding(12.dp),
-            verticalArrangement = Arrangement.spacedBy(6.dp)
+            modifier = Modifier.padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             var checkUpdate by rememberSaveable {
                 mutableStateOf(prefs.getBoolean("check_update", true))
             }
 
             SwitchItem(
-                icon = Icons.Filled.Update,
+                icon = Icons.Outlined.Update,
                 title = stringResource(R.string.settings_check_update),
                 summary = stringResource(R.string.settings_check_update_summary),
                 checked = checkUpdate,
-                modifier = Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp)),
+                modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 prefs.edit { putBoolean("check_update", it) }
@@ -856,7 +891,6 @@ private fun AppSettingsCard(
             ListItem(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
                     .toggleable(
                         value = requireBiometric,
                         role = Role.Switch,
@@ -866,16 +900,33 @@ private fun AppSettingsCard(
                         }
                     ),
                     colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                    leadingContent = { Icon(Icons.Filled.Lock, null) },
-                    headlineContent = { Text(stringResource(R.string.settings_app_lock)) },
+                    leadingContent = {
+                        Icon(
+                            Icons.Outlined.Lock,
+                            null,
+                            tint = MaterialTheme.colorScheme.onSurfaceVariant
+                        )
+                    },
+                    headlineContent = {
+                        Text(
+                            text = stringResource(R.string.settings_app_lock),
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.Medium
+                        )
+                    },
                     supportingContent = {
                         Column(modifier = Modifier.animateContentSize()) {
-                            Text(stringResource(R.string.settings_app_lock_summary))
+                            Text(
+                                text = stringResource(R.string.settings_app_lock_summary),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
                             if (requireBiometric) {
                                 Box {
                                     Text(
                                         text = "${stringResource(R.string.settings_app_lock_timeout)}: $timeoutLabel",
-                                        color = MaterialTheme.colorScheme.primary,
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.secondary,
                                         modifier = Modifier
                                             .padding(top = 4.dp)
                                             .clickable { showTimeoutMenu = true }
@@ -890,9 +941,9 @@ private fun AppSettingsCard(
                                                 text = { Text(stringResource(stringRes)) },
                                                 trailingIcon = {
                                                     Icon(
-                                                        imageVector = if (appLockTimeout == time) Icons.Filled.RadioButtonChecked else Icons.Filled.RadioButtonUnchecked,
+                                                        imageVector = if (appLockTimeout == time) Icons.Outlined.RadioButtonChecked else Icons.Outlined.RadioButtonUnchecked,
                                                         contentDescription = null,
-                                                        tint = if (appLockTimeout == time) androidx.compose.material3.MaterialTheme.colorScheme.primary else androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant
+                                                        tint = if (appLockTimeout == time) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant
                                                     )
                                                 },
                                                 onClick = {
@@ -910,7 +961,14 @@ private fun AppSettingsCard(
                     trailingContent = {
                         Switch(
                             checked = requireBiometric,
-                            onCheckedChange = null // Handled by toggleable
+                            onCheckedChange = null,
+                            colors = SwitchDefaults.colors(
+                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                                checkedTrackColor = MaterialTheme.colorScheme.primary,
+                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                                uncheckedBorderColor = MaterialTheme.colorScheme.outline
+                            )
                         )
                     }
                 )
@@ -919,10 +977,9 @@ private fun AppSettingsCard(
             ListItem(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
                     .clickable { navigator.navigate(CustomizationScreenDestination) },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Filled.Palette, null) },
+                leadingContent = { Icon(Icons.Outlined.Palette, null) },
                 headlineContent = {
                     Text(
                         text = stringResource(R.string.customization),
@@ -937,10 +994,9 @@ private fun AppSettingsCard(
             ListItem(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
                     .clickable { showBottomsheet = true },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Filled.BugReport, null) },
+                leadingContent = { Icon(Icons.Outlined.BugReport, null) },
                 headlineContent = {
                         Text(
                             text = stringResource(
@@ -994,10 +1050,9 @@ private fun AppSettingsCard(
             ListItem(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .clip(RoundedCornerShape(8.dp))
                     .clickable { aboutDialog.show() },
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = { Icon(Icons.Filled.ContactPage, null) },
+                leadingContent = { Icon(Icons.Outlined.ContactPage, null) },
                 headlineContent = {
                     Text(
                         text = stringResource(R.string.about),
@@ -1022,7 +1077,7 @@ private fun ExportLogBottomSheet(
         content = {
             Row(
                 modifier = Modifier
-                    .padding(10.dp)
+                    .padding(16.dp)
                     .align(Alignment.CenterHorizontally)
             ) {
                 Box {
@@ -1032,9 +1087,9 @@ private fun ExportLogBottomSheet(
                     ) {
                         IconButton(
                             onClick = onSave,
-                            modifier = Modifier.size(56.dp).clip(CircleShape)
+                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
                         ) {
-                            Icon(Icons.Filled.Save, contentDescription = null)
+                            Icon(Icons.Outlined.Save, contentDescription = null)
                         }
                         Text(
                             text = stringResource(id = R.string.save_log),
@@ -1055,9 +1110,9 @@ private fun ExportLogBottomSheet(
                     ) {
                         IconButton(
                             onClick = onShare,
-                            modifier = Modifier.size(56.dp).clip(CircleShape)
+                            modifier = Modifier.size(56.dp).clip(RoundedCornerShape(10.dp))
                         ) {
-                            Icon(Icons.Filled.Share, contentDescription = null)
+                            Icon(Icons.Outlined.Share, contentDescription = null)
                         }
                         Text(
                             text = stringResource(id = R.string.send_log),
@@ -1116,7 +1171,7 @@ fun UninstallItem(
     ListItem(
         modifier = modifier.clickable { uninstallDialog.show() },
         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-        leadingContent = { Icon(Icons.Filled.Delete, uninstall) },
+        leadingContent = { Icon(Icons.Outlined.Delete, uninstall) },
         headlineContent = {
             Text(
                 text = uninstall,
@@ -1131,19 +1186,19 @@ enum class UninstallType(val title: Int, val message: Int, val icon: ImageVector
     TEMPORARY(
         R.string.settings_uninstall_temporary,
         R.string.settings_uninstall_temporary_message,
-        Icons.Filled.Delete
+        Icons.Outlined.Delete
     ),
     PERMANENT(
         R.string.settings_uninstall_permanent,
         R.string.settings_uninstall_permanent_message,
-        Icons.Filled.DeleteForever
+        Icons.Outlined.DeleteForever
     ),
     RESTORE_STOCK_IMAGE(
         R.string.settings_restore_stock_image,
         R.string.settings_restore_stock_image_message,
-        Icons.AutoMirrored.Filled.Undo
+        Icons.AutoMirrored.Outlined.Undo
     ),
-    NONE(0, 0, Icons.Filled.Delete)
+    NONE(0, 0, Icons.Outlined.Delete)
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -1193,9 +1248,13 @@ private fun TopBar(
             Text(
                 text = stringResource(R.string.settings),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
+                fontWeight = FontWeight.SemiBold,
             )
         },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
     )

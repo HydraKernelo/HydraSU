@@ -3,9 +3,9 @@ package com.rifsxd.ksunext.ui.component
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ElevatedCard
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -29,9 +29,13 @@ import com.rifsxd.ksunext.R
 @Preview
 @Composable
 fun AboutCard() {
-    ElevatedCard(
+    Card(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(8.dp)
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(
+            containerColor = MaterialTheme.colorScheme.surfaceContainer
+        ),
+        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
     ) {
         Row(
             modifier = Modifier
@@ -63,7 +67,7 @@ private fun AboutCardContent() {
             Surface(
                 modifier = Modifier.size(40.dp),
                 color = colorResource(id = R.color.ic_launcher_background),
-                shape = CircleShape
+                shape = RoundedCornerShape(10.dp)
             ) {
                 Image(
                     painter = painterResource(id = R.mipmap.ic_launcher_foreground),
@@ -75,16 +79,17 @@ private fun AboutCardContent() {
             Spacer(modifier = Modifier.width(12.dp))
 
             Column {
-
                 Text(
                     text = stringResource(id = R.string.app_name),
                     style = MaterialTheme.typography.titleMedium,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp
                 )
+                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     BuildConfig.VERSION_NAME,
                     style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                     fontSize = 14.sp
                 )
 
@@ -106,11 +111,11 @@ private fun AboutCardContent() {
                     ),
                     linkStyles = TextLinkStyles(
                         style = SpanStyle(
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                             textDecoration = TextDecoration.Underline
                         ),
                         pressedStyle = SpanStyle(
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                             background = MaterialTheme.colorScheme.secondaryContainer,
                             textDecoration = TextDecoration.Underline
                         )
@@ -120,7 +125,8 @@ private fun AboutCardContent() {
                     text = annotatedString,
                     modifier = Modifier.clickable { uriHandler.openUri("https://github.com/HydraKernelo/HydraSU") },
                     style = TextStyle(
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 )
 
@@ -133,11 +139,11 @@ private fun AboutCardContent() {
                     ),
                     linkStyles = TextLinkStyles(
                         style = SpanStyle(
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                             textDecoration = TextDecoration.Underline
                         ),
                         pressedStyle = SpanStyle(
-                            color = MaterialTheme.colorScheme.primary,
+                            color = MaterialTheme.colorScheme.secondary,
                             background = MaterialTheme.colorScheme.secondaryContainer,
                             textDecoration = TextDecoration.Underline
                         )
@@ -147,7 +153,8 @@ private fun AboutCardContent() {
                     text = telegramString,
                     modifier = Modifier.clickable { uriHandler.openUri("https://t.me/hydrasuzzz") },
                     style = TextStyle(
-                        fontSize = 14.sp
+                        fontSize = 14.sp,
+                        color = MaterialTheme.colorScheme.onSurface
                     )
                 )
             }

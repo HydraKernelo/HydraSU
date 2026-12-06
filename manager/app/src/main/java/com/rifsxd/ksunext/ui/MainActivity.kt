@@ -23,6 +23,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -766,18 +767,20 @@ private fun BottomBar(
         Box(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(horizontal = horizontalScreenPadding, vertical = 14.dp),
+                .padding(horizontal = horizontalScreenPadding, vertical = 16.dp),
             contentAlignment = Alignment.Center
         ) {
             Surface(
                 modifier = Modifier.wrapContentWidth(),
-                shape = RoundedCornerShape(24.dp),
-                tonalElevation = 3.dp,
-                shadowElevation = 8.dp
+                shape = RoundedCornerShape(10.dp),
+                color = MaterialTheme.colorScheme.surfaceContainerHigh,
+                tonalElevation = 0.dp,
+                shadowElevation = 0.dp,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
             ) {
-                val itemSize = 56.dp
+                val itemSize = 48.dp
                 val itemSpacing = 4.dp
-                val containerPadding = 7.dp
+                val containerPadding = 4.dp
 
                 val navBarWidth = (itemSize * visibleDestinations.size) +
                         (itemSpacing * (visibleDestinations.size - 1)) +
@@ -791,7 +794,7 @@ private fun BottomBar(
                 Box(
                     modifier = Modifier
                         .width(navBarWidth)
-                        .height(72.dp)
+                        .height(56.dp)
                         .pointerInput(visibleDestinations, effectiveSelectedIndex) {
                             detectDragGestures(
                                 onDragStart = { offset ->
@@ -845,15 +848,14 @@ private fun BottomBar(
                             Box(
                                 modifier = Modifier
                                     .fillMaxHeight()
-                                    .padding(vertical = 8.dp)
+                                    .padding(vertical = 4.dp)
                                     .offset {
                                         IntOffset(x = indicatorOffset.toInt(), y = 0)
                                     }
                                     .width(itemSize)
-                                    // Subtle scale-up when dragging, like iOS
                                     .graphicsLayer {
-                                        scaleX = if (isDraggingPill) 1.1f else 1f
-                                        scaleY = if (isDraggingPill) 1.1f else 1f
+                                        scaleX = if (isDraggingPill) 1.04f else 1f
+                                        scaleY = if (isDraggingPill) 1.04f else 1f
                                     },
                                 contentAlignment = Alignment.Center
                             ) {
@@ -861,8 +863,8 @@ private fun BottomBar(
                                     modifier = Modifier
                                         .size(itemSize)
                                         .background(
-                                            color = MaterialTheme.colorScheme.secondaryContainer,
-                                            shape = RoundedCornerShape(16.dp)
+                                            color = MaterialTheme.colorScheme.primary,
+                                            shape = RoundedCornerShape(6.dp)
                                         )
                                 )
                             }
@@ -879,7 +881,7 @@ private fun BottomBar(
                                 Box(
                                     modifier = Modifier
                                         .size(itemSize)
-                                        .clip(MaterialTheme.shapes.large)
+                                        .clip(RoundedCornerShape(6.dp))
                                         .clickable {
                                             if (destination.direction.route == currentRoute) return@clickable
                                             navigateToIndex(index)
@@ -890,7 +892,7 @@ private fun BottomBar(
                                         if (isSelected) destination.iconSelected else destination.iconNotSelected,
                                         stringResource(destination.label),
                                         tint = if (isSelected) {
-                                            MaterialTheme.colorScheme.primary
+                                            MaterialTheme.colorScheme.onPrimary
                                         } else {
                                             MaterialTheme.colorScheme.onSurfaceVariant
                                         }

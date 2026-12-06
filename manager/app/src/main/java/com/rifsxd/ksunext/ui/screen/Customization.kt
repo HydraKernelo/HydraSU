@@ -11,12 +11,11 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.ArrowBack
-import androidx.compose.material.icons.filled.Contrast
-import androidx.compose.material.icons.filled.Translate
-import androidx.compose.material.icons.filled.ViewCarousel
-import androidx.compose.material.icons.filled.Vibration
-import androidx.compose.material.icons.filled.Dock
+import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.outlined.Contrast
+import androidx.compose.material.icons.outlined.Translate
+import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.outlined.Dock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -76,7 +75,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
     val scrollState = LocalScrollState.current
     val navBarEnabled = LocalNavBarEnabled.current
     val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
-    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
+    val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 96.dp
 
     val context = LocalContext.current
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
@@ -132,7 +131,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 ?: stringResource(R.string.system_default)
 
             ListItem(
-                leadingContent = { Icon(Icons.Filled.Translate, language) },
+                leadingContent = { Icon(Icons.Outlined.Translate, language) },
                 headlineContent = { Text(
                     text = language,
                     style = MaterialTheme.typography.titleMedium,
@@ -151,7 +150,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
             }
             if (ksuVersion != null) {
                 SwitchItem(
-                    icon = Icons.Filled.ViewCarousel,
+                    icon = Icons.Outlined.ViewCarousel,
                     title = stringResource(id = R.string.settings_banner),
                     summary = stringResource(id = R.string.settings_banner_summary),
                     checked = useBanner
@@ -169,7 +168,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
             if (isSystemInDarkTheme()) {
                 val activity = LocalContext.current as? MainActivity
                 SwitchItem(
-                    icon = Icons.Filled.Contrast,
+                    icon = Icons.Outlined.Contrast,
                     title = stringResource(id = R.string.settings_amoled_mode),
                     summary = stringResource(id = R.string.settings_amoled_mode_summary),
                     checked = enableAmoled
@@ -186,7 +185,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
             }
             val activity = LocalContext.current as? MainActivity
             SwitchItem(
-                icon = Icons.Filled.Dock,
+                icon = Icons.Outlined.Dock,
                 title = stringResource(id = R.string.settings_navbar),
                 summary = stringResource(id = R.string.settings_navbar_summary),
                 checked = enableNavBar
@@ -234,7 +233,7 @@ private fun LanguageBottomSheet(
         Text(
             text = stringResource(R.string.select_language),
             style = MaterialTheme.typography.titleLarge,
-            fontWeight = FontWeight.Black,
+            fontWeight = FontWeight.SemiBold,
             modifier = Modifier
                 .padding(horizontal = 24.dp, vertical = 8.dp)
                 .semantics { heading() }
@@ -277,14 +276,21 @@ private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     TopAppBar(
-        title = { Text(
+        title = {
+            Text(
                 text = stringResource(R.string.customization),
                 style = MaterialTheme.typography.titleLarge,
-                fontWeight = FontWeight.Black,
-            ) }, navigationIcon = {
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        colors = TopAppBarDefaults.topAppBarColors(
+            containerColor = MaterialTheme.colorScheme.background,
+            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+        ),
+        navigationIcon = {
             IconButton(
                 onClick = onBack
-            ) { Icon(Icons.AutoMirrored.Filled.ArrowBack, contentDescription = null) }
+            ) { Icon(Icons.AutoMirrored.Outlined.ArrowBack, contentDescription = null) }
         },
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior

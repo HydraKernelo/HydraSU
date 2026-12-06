@@ -11,11 +11,8 @@ import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.graphics.Color
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemColors
-import com.dergoogler.mmrl.ui.component.LabelItem
-import com.dergoogler.mmrl.ui.component.text.TextRow
 
 @Composable
 fun SwitchItem(
@@ -34,41 +31,32 @@ fun SwitchItem(
     val stateAlpha = remember(checked, enabled) { Modifier.alpha(if (enabled) 1f else 0.5f) }
 
     ListItem(
-        modifier = modifier.then(Modifier
-            .toggleable(
+        modifier = modifier.then(
+            Modifier.toggleable(
                 value = checked,
                 interactionSource = interactionSource,
                 role = Role.Switch,
                 enabled = enabled,
                 indication = LocalIndication.current,
                 onValueChange = onCheckedChange
-            )),
+            )
+        ),
         colors = colors,
         headlineContent = {
-            TextRow(
-                leadingContent = if (beta) {
-                    {
-                        LabelItem(
-                            modifier = Modifier.then(stateAlpha),
-                            text = "Beta"
-                        )
-                    }
-                } else null
-            ) {
-                Text(
-                    modifier = Modifier.then(stateAlpha),
-                    text = title,
-                    style = MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold
-                )
-            }
+            Text(
+                modifier = Modifier.then(stateAlpha),
+                text = title,
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.Medium
+            )
         },
         leadingContent = icon?.let {
             {
                 Icon(
                     modifier = Modifier.then(stateAlpha),
                     imageVector = icon,
-                    contentDescription = title
+                    contentDescription = title,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
         },
@@ -77,17 +65,26 @@ fun SwitchItem(
                 checked = checked,
                 enabled = enabled,
                 onCheckedChange = onCheckedChange,
-                interactionSource = switchInteractionSource
+                interactionSource = switchInteractionSource,
+                colors = SwitchDefaults.colors(
+                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
+                    checkedTrackColor = MaterialTheme.colorScheme.primary,
+                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
+                    uncheckedBorderColor = MaterialTheme.colorScheme.outline
+                )
             )
         },
-        supportingContent = {
-            if (summary != null) {
+        supportingContent = if (summary != null) {
+            {
                 Text(
                     modifier = Modifier.then(stateAlpha),
-                    text = summary
+                    text = summary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        }
+        } else null
     )
 }
 
