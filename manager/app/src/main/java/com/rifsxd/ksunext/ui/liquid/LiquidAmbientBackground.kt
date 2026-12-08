@@ -18,8 +18,8 @@ fun LiquidAmbientBackground(
 ) {
     val baseColor = when {
         amoledMode && darkTheme -> Color(0xFF000000)
-        darkTheme -> Color(0xFF060B12)
-        else -> Color(0xFFEDF2F8)
+        darkTheme -> Color(0xFF080C12)
+        else -> Color(0xFFF2F5F9)
     }
 
     Canvas(
@@ -32,7 +32,7 @@ fun LiquidAmbientBackground(
         if (w <= 0f || h <= 0f) return@Canvas
 
         if (darkTheme) {
-            val alphaScale = if (amoledMode) 0.52f else 1.0f
+            val alphaScale = if (amoledMode) 0.25f else 0.42f
 
             // Top-left Hydra deep ocean-navy bloom
             drawCircle(
@@ -82,8 +82,8 @@ fun LiquidAmbientBackground(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFC2DCF5).copy(alpha = 0.72f),
-                        Color(0xFFDCEBFA).copy(alpha = 0.32f),
+                        Color(0xFFC2DCF5).copy(alpha = 0.34f),
+                        Color(0xFFDCEBFA).copy(alpha = 0.16f),
                         Color.Transparent,
                     ),
                     center = Offset(w * 0.18f, h * 0.12f),
@@ -96,7 +96,7 @@ fun LiquidAmbientBackground(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFC5E5EA).copy(alpha = 0.56f),
+                        Color(0xFFC5E5EA).copy(alpha = 0.26f),
                         Color.Transparent,
                     ),
                     center = Offset(w * 0.88f, h * 0.55f),
@@ -109,7 +109,7 @@ fun LiquidAmbientBackground(
             drawCircle(
                 brush = Brush.radialGradient(
                     colors = listOf(
-                        Color(0xFFBBD7F2).copy(alpha = 0.54f),
+                        Color(0xFFBBD7F2).copy(alpha = 0.28f),
                         Color.Transparent,
                     ),
                     center = Offset(w * 0.28f, h * 0.90f),

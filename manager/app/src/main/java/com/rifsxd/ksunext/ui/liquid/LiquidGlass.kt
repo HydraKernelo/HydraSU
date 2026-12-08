@@ -193,48 +193,40 @@ fun Modifier.liquidGlass(
                 }
             }
 
-            // Glass tint + soft top-down specular sheen
+            // Pure glass tint (no hazy vertical fog)
             clipPath(clipPath) {
                 drawRect(resolvedTint)
-                val sheenTop = if (isDark) Color.White.copy(alpha = 0.08f) else Color.White.copy(alpha = 0.36f)
-                val sheenMid = if (isDark) Color.White.copy(alpha = 0.015f) else Color.White.copy(alpha = 0.08f)
-                val sheenBottom = if (isDark) Color.Black.copy(alpha = 0.14f) else Color(0xFF17303F).copy(alpha = 0.04f)
-                drawRect(
-                    brush = Brush.verticalGradient(
-                        0.0f to sheenTop,
-                        0.42f to sheenMid,
-                        1.0f to sheenBottom,
-                    )
-                )
             }
 
             // Diagonal Fresnel specular rim stroke
-            val rimStart = if (isDark) {
-                Color.White.copy(alpha = (specularAlpha * 0.85f).coerceIn(0f, 1f))
-            } else {
-                Color.White.copy(alpha = (specularAlpha * 1.45f).coerceIn(0f, 1f))
+            if (specularAlpha > 0f) {
+                val rimStart = if (isDark) {
+                    Color.White.copy(alpha = (specularAlpha * 0.85f).coerceIn(0f, 1f))
+                } else {
+                    Color.White.copy(alpha = (specularAlpha * 1.45f).coerceIn(0f, 1f))
+                }
+                val rimMid = if (isDark) {
+                    Color(0xFF6CC8FF).copy(alpha = 0.12f)
+                } else {
+                    Color(0xFF9AC8EB).copy(alpha = 0.25f)
+                }
+                val rimEnd = if (isDark) {
+                    Color.White.copy(alpha = 0.16f)
+                } else {
+                    Color.White.copy(alpha = 0.45f)
+                }
+                drawOutline(
+                    outline = outline,
+                    brush = Brush.linearGradient(
+                        0.0f to rimStart,
+                        0.5f to rimMid,
+                        1.0f to rimEnd,
+                        start = Offset.Zero,
+                        end = Offset(size.width, size.height),
+                    ),
+                    style = Stroke(width = strokePx),
+                )
             }
-            val rimMid = if (isDark) {
-                Color(0xFF6CC8FF).copy(alpha = 0.12f)
-            } else {
-                Color(0xFF9AC8EB).copy(alpha = 0.25f)
-            }
-            val rimEnd = if (isDark) {
-                Color.White.copy(alpha = 0.16f)
-            } else {
-                Color.White.copy(alpha = 0.45f)
-            }
-            drawOutline(
-                outline = outline,
-                brush = Brush.linearGradient(
-                    0.0f to rimStart,
-                    0.5f to rimMid,
-                    1.0f to rimEnd,
-                    start = Offset.Zero,
-                    end = Offset(size.width, size.height),
-                ),
-                style = Stroke(width = strokePx),
-            )
 
             drawContent()
         }

@@ -37,6 +37,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
@@ -52,48 +53,33 @@ fun LiquidGlassCard(
     modifier: Modifier = Modifier,
     shape: CornerBasedShape = RoundedCornerShape(22.dp),
     tintColor: Color = Color.Unspecified,
-    blurRadius: Dp = 18.dp,
-    refractionHeight: Dp = 12.dp,
-    refractionAmount: Dp = 16.dp,
+    blurRadius: Dp = 0.dp,
+    refractionHeight: Dp = 0.dp,
+    refractionAmount: Dp = 0.dp,
     chromaticAberration: Float = 0f,
-    specularAlpha: Float = 0.40f,
+    specularAlpha: Float = 0f,
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val ambient = LocalAmbientBackdrop.current
-    val glassEnabled = LocalLiquidGlassEnabled.current
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
-    val resolvedTint = if (tintColor.isSpecified) {
+    val cardBg = if (tintColor.isSpecified) {
         tintColor
-    } else if (isDark) {
-        Color(0xFF102030).copy(alpha = 0.44f)
     } else {
-        Color.White.copy(alpha = 0.58f)
+        MaterialTheme.colorScheme.surfaceContainer
     }
+    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
 
     val clickableModifier = if (onClick != null) {
-        Modifier
-            .clip(shape)
-            .clickable(onClick = onClick)
+        Modifier.clickable(onClick = onClick)
     } else {
-        Modifier.clip(shape)
+        Modifier
     }
 
     Column(
         modifier = modifier
-            .then(clickableModifier)
-            .liquidGlass(
-                backdrop = ambient,
-                shape = shape,
-                blurRadius = blurRadius,
-                refractionHeight = refractionHeight,
-                refractionAmount = refractionAmount,
-                chromaticAberration = chromaticAberration,
-                tintColor = resolvedTint,
-                specularAlpha = specularAlpha,
-                enabled = glassEnabled,
-            ),
+            .clip(shape)
+            .background(cardBg, shape)
+            .border(0.5.dp, borderColor, shape)
+            .then(clickableModifier),
         content = content,
     )
 }
@@ -106,15 +92,15 @@ fun LiquidHeroCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    val ambient = LocalAmbientBackdrop.current
-    val glassEnabled = LocalLiquidGlassEnabled.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
-    val heroTint = when {
-        isWorking && isDark -> Color(0xFF17303F).copy(alpha = 0.68f)
-        isWorking && !isDark -> Color(0xFF17303F).copy(alpha = 0.88f)
-        isDark -> Color(0xFF202A36).copy(alpha = 0.58f)
-        else -> Color(0xFFE4ECF4).copy(alpha = 0.78f)
+    val heroBg = when {
+        isWorking -> Color(0xFF17303F)
+        else -> MaterialTheme.colorScheme.surfaceContainerHigh
+    }
+    val heroBorder = when {
+        isWorking -> Color(0xFF2A526A)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
     }
 
     val heroContentColor = when {
@@ -124,30 +110,19 @@ fun LiquidHeroCard(
     }
 
     val clickableModifier = if (onClick != null) {
-        Modifier
-            .clip(shape)
-            .clickable(onClick = onClick)
+        Modifier.clickable(onClick = onClick)
     } else {
-        Modifier.clip(shape)
+        Modifier
     }
 
     CompositionLocalProvider(LocalContentColor provides heroContentColor) {
         Column(
             modifier = modifier
                 .fillMaxWidth()
-                .then(clickableModifier)
-                .liquidGlass(
-                    backdrop = ambient,
-                    shape = shape,
-                    blurRadius = 22.dp,
-                    refractionHeight = 16.dp,
-                    refractionAmount = 24.dp,
-                    chromaticAberration = 0.25f,
-                    vibrancySaturation = 1.45f,
-                    tintColor = heroTint,
-                    specularAlpha = 0.58f,
-                    enabled = glassEnabled,
-                ),
+                .clip(shape)
+                .background(heroBg, shape)
+                .border(1.dp, heroBorder, shape)
+                .then(clickableModifier),
             content = content,
         )
     }
@@ -159,46 +134,20 @@ fun LiquidTopBarContainer(
     modifier: Modifier = Modifier,
     content: @Composable BoxScope.() -> Unit,
 ) {
-    val ambient = LocalAmbientBackdrop.current
-    val overlay = bodyBackdrop
-    val glassEnabled = LocalLiquidGlassEnabled.current
-    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
-
-    val topBarTint = if (isDark) {
-        Color(0xFF0A1420).copy(alpha = 0.66f)
-    } else {
-        Color(0xFFF4F8FC).copy(alpha = 0.72f)
-    }
+    val bg = MaterialTheme.colorScheme.background
 
     Box(
         modifier = modifier
             .fillMaxWidth()
-            .liquidGlass(
-                backdrop = ambient,
-                overlayBackdrop = overlay,
-                shape = RoundedCornerShape(0.dp),
-                blurRadius = 24.dp,
-                refractionHeight = 8.dp,
-                refractionAmount = 10.dp,
-                chromaticAberration = 0f,
-                depthEffect = false,
-                vibrancySaturation = 1.35f,
-                tintColor = topBarTint,
-                specularAlpha = 0.22f,
-                enabled = glassEnabled,
+            .background(
+                Brush.verticalGradient(
+                    0.0f to bg.copy(alpha = 0.86f),
+                    0.72f to bg.copy(alpha = 0.48f),
+                    1.0f to Color.Transparent,
+                )
             ),
     ) {
         content()
-        Box(
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .fillMaxWidth()
-                .height(0.5.dp)
-                .background(
-                    if (isDark) Color.White.copy(alpha = 0.12f)
-                    else Color(0xFF17303F).copy(alpha = 0.10f)
-                )
-        )
     }
 }
 
@@ -250,10 +199,10 @@ fun LiquidButton(
                     .liquidGlass(
                         backdrop = ambient,
                         shape = CircleShape,
-                        blurRadius = 14.dp,
-                        refractionHeight = 10.dp,
-                        refractionAmount = 14.dp,
-                        chromaticAberration = 0.2f,
+                        blurRadius = 4.dp,
+                        refractionHeight = 8.dp,
+                        refractionAmount = 12.dp,
+                        chromaticAberration = 0.12f,
                         tintColor = resolvedTint,
                         specularAlpha = 0.55f,
                         enabled = glassEnabled,
@@ -327,11 +276,11 @@ fun LiquidFloatingActionButton(
                     backdrop = ambient,
                     overlayBackdrop = overlay,
                     shape = shape,
-                    blurRadius = 18.dp,
-                    refractionHeight = 14.dp,
+                    blurRadius = 4.dp,
+                    refractionHeight = 16.dp,
                     refractionAmount = 22.dp,
-                    chromaticAberration = 0.45f,
-                    vibrancySaturation = 1.45f,
+                    chromaticAberration = 0.42f,
+                    vibrancySaturation = 1.5f,
                     tintColor = fabTint,
                     specularAlpha = 0.68f,
                     enabled = glassEnabled,
@@ -437,9 +386,9 @@ fun LiquidDialogSurface(
                 backdrop = ambient,
                 overlayBackdrop = overlay,
                 shape = shape,
-                blurRadius = 24.dp,
-                refractionHeight = 14.dp,
-                refractionAmount = 18.dp,
+                blurRadius = 8.dp,
+                refractionHeight = 16.dp,
+                refractionAmount = 20.dp,
                 chromaticAberration = 0.18f,
                 vibrancySaturation = 1.35f,
                 tintColor = dialogTint,

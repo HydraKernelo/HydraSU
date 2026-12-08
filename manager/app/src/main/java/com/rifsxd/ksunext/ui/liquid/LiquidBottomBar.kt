@@ -156,15 +156,15 @@ fun LiquidFloatingBottomBar(
     val tabsBackdrop = rememberLiquidBackdrop()
 
     val barTint = if (isDark) {
-        Color(0xFF0E1D2C).copy(alpha = 0.56f)
+        Color(0xFF151E28).copy(alpha = 0.40f)
     } else {
-        Color.White.copy(alpha = 0.64f)
+        Color.White.copy(alpha = 0.46f)
     }
-
+    val pressProgress = pressAnim.value
     val dropletTint = if (isDark) {
-        Color(0xFF5FD0FF).copy(alpha = 0.16f)
+        Color.White.copy(alpha = 0.11f * (1f - pressProgress) + 0.03f * pressProgress)
     } else {
-        Color(0xFF17303F).copy(alpha = 0.10f)
+        Color.Black.copy(alpha = 0.08f * (1f - pressProgress) + 0.03f * pressProgress)
     }
 
     BoxWithConstraints(
@@ -186,7 +186,12 @@ fun LiquidFloatingBottomBar(
                 modifier = Modifier
                     .width(navBarWidth)
                     .height(barHeight)
-                    .graphicsLayer { translationX = panelShift }
+                    .graphicsLayer {
+                        translationX = panelShift
+                        val barScale = 1f + 0.03f * pressProgress
+                        scaleX = barScale
+                        scaleY = barScale
+                    }
                     .shadow(
                         elevation = if (glassEnabled) 12.dp else 4.dp,
                         shape = CircleShape,
@@ -197,14 +202,14 @@ fun LiquidFloatingBottomBar(
                         backdrop = ambientBackdrop,
                         overlayBackdrop = contentBackdrop,
                         shape = CircleShape,
-                        blurRadius = 20.dp,
-                        refractionHeight = 14.dp,
+                        blurRadius = 4.dp,
+                        refractionHeight = 24.dp,
                         refractionAmount = 24.dp,
-                        chromaticAberration = 0.15f,
+                        chromaticAberration = 0.08f,
                         depthEffect = true,
-                        vibrancySaturation = 1.4f,
+                        vibrancySaturation = 1.5f,
                         tintColor = barTint,
-                        specularAlpha = 0.55f,
+                        specularAlpha = 0.62f,
                         enabled = glassEnabled,
                     )
                     .pointerInput(visibleDestinations, effectiveSelectedIndex) {
@@ -319,7 +324,6 @@ fun LiquidFloatingBottomBar(
                     // Active refracting liquid glass droplet
                     if (totalWidth > 0 && visibleDestinations.isNotEmpty()) {
                         val indicatorOffsetPx = (itemWidthPx + itemSpacingPx) * pillIndexAnim.value
-                        val pressProgress = pressAnim.value
                         val scaleFactor = 1f + 0.14f * pressProgress
 
                         Box(
@@ -338,14 +342,14 @@ fun LiquidFloatingBottomBar(
                                             backdrop = contentBackdrop ?: ambientBackdrop,
                                             overlayBackdrop = tabsBackdrop,
                                             shape = CircleShape,
-                                            blurRadius = 2.dp,
-                                            refractionHeight = 10.dp + (4.dp * pressProgress),
-                                            refractionAmount = 14.dp + (8.dp * pressProgress),
-                                            chromaticAberration = 0.55f,
+                                            blurRadius = 0.dp,
+                                            refractionHeight = 2.dp + (10.dp * pressProgress),
+                                            refractionAmount = 3.dp + (14.dp * pressProgress),
+                                            chromaticAberration = 0.08f + (0.45f * pressProgress),
                                             depthEffect = true,
-                                            vibrancySaturation = 1.45f,
+                                            vibrancySaturation = 1.35f,
                                             tintColor = dropletTint,
-                                            specularAlpha = 0.72f,
+                                            specularAlpha = 0.42f + (0.45f * pressProgress),
                                             enabled = true,
                                         )
                                     } else {
