@@ -76,6 +76,9 @@ import java.net.InetSocketAddress
 import java.net.Socket
 import java.util.UUID
 
+internal const val AUTOSTART_ASSET = "modules/HydraSU_AutoStart_v2.5.zip"
+internal const val STANDALONE_ASSET = "modules/HydraSU_Standalone_Console_v3.2.zip"
+
 internal const val SELINUX_FIX_ZIP_B64 =
     "UEsDBBQAAAAIAMMUQV2jNFxctgAAANUAAAAMAAAAY3VzdG9taXplLnNoC/b2DAj1i/IMsDXgKs2MLyjKzCtRUNJV8KhMKUoMDlUIdvXJzCutUHDLrFBCUfBkx66nba3PFux4On/+syn7XizsUdBPSSxJ1E9MSdLPAOlWeLF+99P+ac/mNr+cOQFV88v23qcT1j+d0Pd8ykaF7OLSFIUX7auedq14umvK8ykrFIpTC/JzMpMrFV4sb3naMRNV77PpC17OaXjauu3J7mnPJvc+2Tvn/Z4eqIG9m5/2r1fiAgBQSwMEFAAAAAgAwxRBXRNwqdqeAAAAzQAAAAsAAABtb2R1bGUucHJvcDXOOw6CUBCF4Z5VTKkNyAIoiNGYaEesycAMMuF6h9wHj90rGMuTLyf5hYp+JYc+1p6N2LjUnSyJxTcXtw2qJ1SXxwZw/cLEzovaYsrT03+clbjIE4yhV/d73dlZNpoQ+9bJGLZLaYzOMOwCpG8UC0HBMRJkhAEzpCbba6BV28kLDnELgV6IYcbQ9uyOKZTjaIQJmhUGHwkwQKMa0uQDUEsDBBQAAAAIAMMUQV1Lhb3oTgAAAKoAAAANAAAAc2Vwb2xpY3kucnVsZY3LwQmAQAwEwL9VbB8Wc6wm6mG4kxjwIfYuCCIIgp/5Dc3qhlm9qIHSJWEwDdkUkh07Rg1GOFal9xPqogWuFBxtw+988ey/zcqcXvVeJ1BLAwQUAAAACADDFEFdrpBMTWwBAAC1AQAAKQAAAE1FVEEtSU5GL2NvbS9nb29nbGUvYW5kcm9pZC91cGRhdGUtYmluYXJ5TVBdSwJBFH2fX3EzQQh0+nguCFKQPqF66SVWZ3QXd3eWnd2yLwhqtSCyQIugIFHBlzaCHsKsHxPNrj35F1pdieDCvefewzmHOz6G+R63qIYzio65jMZhObkxH0+vpHCWaTjPWF6lWNKJyRSCbYNIFo0HXMncg6/jalDgPZZFuQSL1NSpur6Jl6W8wgvgtevi4Va4572GI+7awmmJSiPQF+6FV3v9OX7vfV771RffrftXpQGh5Pgf7h/fu2wFp373TLgnved3UbmBrM0tpin7NMHlfve8373wnpqiefr91hHOvejU0OrmRmphNjqNttJrqfRScjY6gzRm6xbgILgE03OY0B2s26qKbH1fMSDOIBIdsSMQ0xixVZowTGbEIPbfMICcmjtKdgQkYuGJoO9mcsNe0Ic4TkIrLJEMDtX4dvg2XCwWuL0tU9Wg5v8ocHgIBwiAZuUgzRiEyXKSolISGeyLigVT6AgNh0n0C1BLAwQUAAAACADDFEFdewtuYgoAAAAIAAAAKgAAAE1FVEEtSU5GL2NvbS9nb29nbGUvYW5kcm9pZC91cGRhdGVyLXNjcmlwdFP2dXT3DPbmAgBQSwECFAAUAAAACADDFEFdozRcXLYAAADVAAAADAAAAAAAAAAAAAAAtoEAAAAAY3VzdG9taXplLnNoUEsBAhQAFAAAAAgAwxRBXRNwqdqeAAAAzQAAAAsAAAAAAAAAAAAAALaB4AAAAG1vZHVsZS5wcm9wUEsBAhQAFAAAAAgAwxRBXUuFvehOAAAAqgAAAA0AAAAAAAAAAAAAALaBpwEAAHNlcG9saWN5LnJ1bGVQSwECFAAUAAAACADDFEFdrpBMTWwBAAC1AQAAKQAAAAAAAAAAAAAAtoEgAgAATUVUQS1JTkYvY29tL2dvb2dsZS9hbmRyb2lkL3VwZGF0ZS1iaW5hcnlQSwECFAAUAAAACADDFEFdewtuYgoAAAAIAAAAKgAAAAAAAAAAAAAAtoHTAwAATUVUQS1JTkYvY29tL2dvb2dsZS9hbmRyb2lkL3VwZGF0ZXItc2NyaXB0UEsFBgAAAAAFAAUAXQEAACUEAAAAAA=="
 
@@ -91,17 +94,22 @@ internal data class HydraModuleState(
     val id: String,
     val title: String,
     val expectedVersion: String,
+    val expectedVersionCode: Int,
     val installedVersion: String = "",
+    val installedVersionCode: Int = 0,
     val status: HydraModuleStatus = HydraModuleStatus.NOT_INSTALLED,
 ) {
     val isReadyOrPending: Boolean
         get() = status == HydraModuleStatus.ACTIVE || status == HydraModuleStatus.PENDING_REBOOT
 
+    val hasUpdate: Boolean
+        get() = isReadyOrPending && installedVersionCode > 0 && installedVersionCode < expectedVersionCode
+
     fun summaryLabel(): String {
         val ver = installedVersion.ifBlank { expectedVersion }
         return when (status) {
-            HydraModuleStatus.ACTIVE -> "已启用 ($ver)"
-            HydraModuleStatus.PENDING_REBOOT -> "已刷入 ($ver · 待重启生效)"
+            HydraModuleStatus.ACTIVE -> if (hasUpdate) "已启用 ($ver · 可升级至 $expectedVersion)" else "已启用 ($ver)"
+            HydraModuleStatus.PENDING_REBOOT -> if (hasUpdate) "已刷入 ($ver · 待重启 · 可升级至 $expectedVersion)" else "已刷入 ($ver · 待重启生效)"
             HydraModuleStatus.DISABLED -> "已禁用 ($ver)"
             HydraModuleStatus.PENDING_REMOVE -> "待重启卸载 ($ver)"
             HydraModuleStatus.NOT_INSTALLED -> "未安装 (内置 $expectedVersion)"
@@ -145,6 +153,12 @@ internal data class HydraStealthSnapshot(
     val readyModulesCount: Int
         get() = listOf(selinuxFix, autoStart, standaloneConsole).count { it.isReadyOrPending }
 
+    val updatableModulesCount: Int
+        get() = listOf(selinuxFix, autoStart, standaloneConsole).count { it.hasUpdate }
+
+    val missingOrUpdatableCount: Int
+        get() = listOf(selinuxFix, autoStart, standaloneConsole).count { !it.isReadyOrPending || it.hasUpdate }
+
     val issueCount: Int
         get() {
             var count = 0
@@ -152,6 +166,7 @@ internal data class HydraStealthSnapshot(
             if (ultStealthPrefOn && !allUltimateModulesPresent) count++
             if ((parasitePrefOn || ultStealthPrefOn) && token.length < 16) count++
             if (parasitePrefOn && portStatus == HydraPortStatus.OFFLINE) count++
+            if (updatableModulesCount > 0) count++
             if (hasPendingReboot) count++
             return count
         }
@@ -164,20 +179,27 @@ internal fun isSelinuxFixPresent(): Boolean {
     return r.code == 0
 }
 
-private fun probeSingleModule(id: String, title: String, expectedVersion: String): HydraModuleState {
+private fun probeSingleModule(
+    id: String,
+    title: String,
+    expectedVersion: String,
+    expectedVersionCode: Int,
+): HydraModuleState {
     val updateProp = "/data/adb/modules_update/$id/module.prop"
     val activeDir = "/data/adb/modules/$id"
     val activeProp = "$activeDir/module.prop"
 
-    val pendingCheck = Shell.cmd("if [ -f '$updateProp' ]; then grep -m1 '^version=' '$updateProp' | cut -d= -f2-; fi").exec()
-    val pendingVer = pendingCheck.out.joinToString("").trim()
     val hasPendingFile = Shell.cmd("[ -f '$updateProp' ]").exec().code == 0
     if (hasPendingFile) {
+        val pendingVer = Shell.cmd("grep -m1 '^version=' '$updateProp' | cut -d= -f2-").exec().out.joinToString("").trim()
+        val pendingCode = Shell.cmd("grep -m1 '^versionCode=' '$updateProp' | cut -d= -f2-").exec().out.joinToString("").trim().toIntOrNull() ?: 0
         return HydraModuleState(
             id = id,
             title = title,
             expectedVersion = expectedVersion,
+            expectedVersionCode = expectedVersionCode,
             installedVersion = pendingVer,
+            installedVersionCode = pendingCode,
             status = HydraModuleStatus.PENDING_REBOOT,
         )
     }
@@ -188,11 +210,13 @@ private fun probeSingleModule(id: String, title: String, expectedVersion: String
             id = id,
             title = title,
             expectedVersion = expectedVersion,
+            expectedVersionCode = expectedVersionCode,
             status = HydraModuleStatus.NOT_INSTALLED,
         )
     }
 
     val ver = Shell.cmd("grep -m1 '^version=' '$activeProp' | cut -d= -f2-").exec().out.joinToString("").trim()
+    val code = Shell.cmd("grep -m1 '^versionCode=' '$activeProp' | cut -d= -f2-").exec().out.joinToString("").trim().toIntOrNull() ?: 0
     val pendingRemove = Shell.cmd("[ -f '$activeDir/remove' ]").exec().code == 0
     val disabled = Shell.cmd("[ -f '$activeDir/disable' ]").exec().code == 0
     val status = when {
@@ -204,7 +228,9 @@ private fun probeSingleModule(id: String, title: String, expectedVersion: String
         id = id,
         title = title,
         expectedVersion = expectedVersion,
+        expectedVersionCode = expectedVersionCode,
         installedVersion = ver,
+        installedVersionCode = code,
         status = status,
     )
 }
@@ -252,6 +278,11 @@ internal fun ensureHydraToken(): String {
     return readHydraConfigFile("token").ifBlank { generated }
 }
 
+internal fun writeHydraUltMode(enabled: Boolean) {
+    val v = if (enabled) "1" else "0"
+    Shell.cmd("mkdir -p /data/adb/hydra && echo '$v' > /data/adb/hydra/ult_mode && chmod 600 /data/adb/hydra/ult_mode").exec()
+}
+
 internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot {
     val parasitePrefOn = context.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", true)
     val ultStealthPrefOn = context.getSharedPreferences("ultstealth", Context.MODE_PRIVATE).getBoolean("enabled", false)
@@ -266,9 +297,9 @@ internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot
     val liveKernelRelease = runCatching { Os.uname().release }.getOrDefault("Unknown")
 
     return HydraStealthSnapshot(
-        selinuxFix = probeSingleModule("hydrasu_selinux_fix", "SELinux Fix 模块", "v1.0"),
-        autoStart = probeSingleModule("hydrasu_autostart", "AutoStart 仲裁模块", "v2.4"),
-        standaloneConsole = probeSingleModule("hydrasu_standalone_console", "独立控制台模块", "v3.2"),
+        selinuxFix = probeSingleModule("hydrasu_selinux_fix", "SELinux Fix 模块", "v1.0", 1),
+        autoStart = probeSingleModule("hydrasu_autostart", "AutoStart 仲裁模块", "v2.5", 6),
+        standaloneConsole = probeSingleModule("hydrasu_standalone_console", "独立控制台模块", "v3.2", 19),
         hydraDirReady = hydraDirReady,
         token = token,
         unameHideEnabled = unameHideEnabled,
@@ -420,10 +451,10 @@ fun HydraStealthHealthCard(
                         label = "控制台通道",
                         value = portStatusLabel(snap.portStatus),
                     )
-                    val modsText = if (snap.hasPendingReboot) {
-                        "已刷入 ${snap.readyModulesCount}/3（部分待重启生效）"
-                    } else {
-                        "已就绪 ${snap.readyModulesCount}/3（Fix / AutoStart / Console）"
+                    val modsText = when {
+                        snap.updatableModulesCount > 0 -> "可升级 ${snap.updatableModulesCount} 个配套模块（已就绪 ${snap.readyModulesCount}/3）"
+                        snap.hasPendingReboot -> "已刷入 ${snap.readyModulesCount}/3（部分待重启生效）"
+                        else -> "已就绪 ${snap.readyModulesCount}/3（Fix / AutoStart / Console）"
                     }
                     HealthSummaryRow(
                         label = "配套模块",
@@ -543,8 +574,13 @@ fun HydraStealthDiagnosticsDialog(
                         icon = Icons.Outlined.Security,
                         title = "SELinux Fix 模块",
                         detail = snap.selinuxFix.summaryLabel(),
-                        ok = snap.selinuxFix.isReadyOrPending,
-                        actionLabel = if (busyKey == "selfix") "安装中…" else if (snap.selinuxFix.isReadyOrPending) "重装" else "安装",
+                        ok = snap.selinuxFix.isReadyOrPending && !snap.selinuxFix.hasUpdate,
+                        actionLabel = when {
+                            busyKey == "selfix" -> "安装中…"
+                            snap.selinuxFix.hasUpdate -> "升级"
+                            snap.selinuxFix.isReadyOrPending -> "重装"
+                            else -> "安装"
+                        },
                         enabled = busyKey == null,
                     ) {
                         busyKey = "selfix"
@@ -560,14 +596,19 @@ fun HydraStealthDiagnosticsDialog(
                         icon = Icons.Outlined.SettingsSuggest,
                         title = "AutoStart 仲裁模块",
                         detail = snap.autoStart.summaryLabel(),
-                        ok = snap.autoStart.isReadyOrPending,
-                        actionLabel = if (busyKey == "autostart") "刷入中…" else if (snap.autoStart.isReadyOrPending) "更新" else "安装",
+                        ok = snap.autoStart.isReadyOrPending && !snap.autoStart.hasUpdate,
+                        actionLabel = when {
+                            busyKey == "autostart" -> "刷入中…"
+                            snap.autoStart.hasUpdate -> "升级"
+                            snap.autoStart.isReadyOrPending -> "重装"
+                            else -> "安装"
+                        },
                         enabled = busyKey == null,
                     ) {
                         busyKey = "autostart"
                         scope.launch {
                             val (_, msg) = withContext(Dispatchers.IO) {
-                                installBundledAssetModule(context, "modules/HydraSU_AutoStart_v2.4.zip", "diag_autostart.zip")
+                                installBundledAssetModule(context, AUTOSTART_ASSET, "diag_autostart.zip")
                             }
                             busyKey = null
                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
@@ -579,18 +620,59 @@ fun HydraStealthDiagnosticsDialog(
                         icon = Icons.Outlined.Language,
                         title = "独立控制台模块",
                         detail = snap.standaloneConsole.summaryLabel(),
-                        ok = snap.standaloneConsole.isReadyOrPending,
-                        actionLabel = if (busyKey == "console") "刷入中…" else if (snap.standaloneConsole.isReadyOrPending) "更新" else "安装",
+                        ok = snap.standaloneConsole.isReadyOrPending && !snap.standaloneConsole.hasUpdate,
+                        actionLabel = when {
+                            busyKey == "console" -> "刷入中…"
+                            snap.standaloneConsole.hasUpdate -> "升级"
+                            snap.standaloneConsole.isReadyOrPending -> "重装"
+                            else -> "安装"
+                        },
                         enabled = busyKey == null,
                     ) {
                         busyKey = "console"
                         scope.launch {
                             val (_, msg) = withContext(Dispatchers.IO) {
-                                installBundledAssetModule(context, "modules/HydraSU_Standalone_Console_v3.2.zip", "diag_console.zip")
+                                installBundledAssetModule(context, STANDALONE_ASSET, "diag_console.zip")
                             }
                             busyKey = null
                             Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                             onRefresh()
+                        }
+                    }
+
+                    if (snap.missingOrUpdatableCount > 0) {
+                        LiquidButton(
+                            onClick = {
+                                busyKey = "all"
+                                scope.launch {
+                                    val msg = withContext(Dispatchers.IO) {
+                                        var okCount = 0
+                                        var failCount = 0
+                                        if (!snap.selinuxFix.isReadyOrPending || snap.selinuxFix.hasUpdate) {
+                                            if (installSelinuxFixModule(context).first) okCount++ else failCount++
+                                        }
+                                        if (!snap.autoStart.isReadyOrPending || snap.autoStart.hasUpdate) {
+                                            if (installBundledAssetModule(context, AUTOSTART_ASSET, "diag_autostart.zip").first) okCount++ else failCount++
+                                        }
+                                        if (!snap.standaloneConsole.isReadyOrPending || snap.standaloneConsole.hasUpdate) {
+                                            if (installBundledAssetModule(context, STANDALONE_ASSET, "diag_console.zip").first) okCount++ else failCount++
+                                        }
+                                        if (failCount == 0) {
+                                            "已处理 $okCount 个配套模块，重启后生效"
+                                        } else {
+                                            "成功 $okCount 个，失败 $failCount 个，请检查 root 权限"
+                                        }
+                                    }
+                                    busyKey = null
+                                    Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                    onRefresh()
+                                }
+                            },
+                            enabled = busyKey == null,
+                            modifier = Modifier.fillMaxWidth(),
+                            contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        ) {
+                            Text(if (busyKey == "all") "正在处理配套模块…" else "一键安装 / 升级全部配套模块")
                         }
                     }
 
@@ -822,18 +904,19 @@ fun HydraUltimateStealthWizardDialog(
                                     ensureHydraToken()
                                     val (okAuto, _) = installBundledAssetModule(
                                         context,
-                                        "modules/HydraSU_AutoStart_v2.4.zip",
+                                        AUTOSTART_ASSET,
                                         "ult_autostart.zip",
                                     )
                                     val (okConsole, _) = installBundledAssetModule(
                                         context,
-                                        "modules/HydraSU_Standalone_Console_v3.2.zip",
+                                        STANDALONE_ASSET,
                                         "ult_console.zip",
                                     )
-                                    if (!isSelinuxFixPresent()) {
+                                    if (!isSelinuxFixPresent() || snap?.selinuxFix?.hasUpdate == true) {
                                         installSelinuxFixModule(context)
                                     }
                                     if (okAuto && okConsole) {
+                                        writeHydraUltMode(true)
                                         context.getSharedPreferences("ultstealth", Context.MODE_PRIVATE)
                                             .edit().putBoolean("enabled", true).apply()
                                         true to "双模块已刷入并开启极致隐藏，请保存密钥后重启"

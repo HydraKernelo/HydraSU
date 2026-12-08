@@ -323,6 +323,7 @@ private fun KernelFeaturesCard(
                     .edit().putBoolean("enabled", it).apply()
                 parasiteEnabled = it
                 if (it) {
+                    scope.launch(Dispatchers.IO) { writeHydraUltMode(false) }
                     val si = Intent(parasiteCtx, com.rifsxd.ksunext.ParasiteService::class.java)
                     if (android.os.Build.VERSION.SDK_INT >= 26) {
                         parasiteCtx.startForegroundService(si)
@@ -358,6 +359,7 @@ private fun KernelFeaturesCard(
                 } else {
                     ultPrefs.edit().putBoolean("enabled", false).apply()
                     ultOn = false
+                    scope.launch(Dispatchers.IO) { writeHydraUltMode(false) }
                     Toast.makeText(parasiteCtx, "极致隐藏已关闭（已刷入的模块可在模块页手动卸载）", Toast.LENGTH_LONG).show()
                     onStealthStateChanged()
                 }
