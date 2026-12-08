@@ -751,14 +751,14 @@ private fun StatusCard(
     onClickInstall: () -> Unit = {}
 ) {
     val isWorking = ksuVersionParam != null
-    val contentColor = LocalContentColor.current
-    val secondaryColor = contentColor.copy(alpha = 0.78f)
 
     LiquidHeroCard(
         isWorking = isWorking,
         shape = RoundedCornerShape(24.dp),
         onClick = if (!isWorking) onClickInstall else null,
     ) {
+        val contentColor = LocalContentColor.current
+        val secondaryColor = contentColor.copy(alpha = 0.78f)
         Row(
             modifier = Modifier
                 .fillMaxWidth()

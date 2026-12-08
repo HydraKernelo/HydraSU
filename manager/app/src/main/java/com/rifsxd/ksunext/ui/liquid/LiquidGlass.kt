@@ -72,6 +72,7 @@ fun Modifier.liquidGlass(
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
+    val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
 
     val effectLayer = rememberGraphicsLayer().apply {
         compositingStrategy = CompositingStrategy.Offscreen
@@ -150,7 +151,7 @@ fun Modifier.liquidGlass(
                 }
                 drawOutline(
                     outline = outline,
-                    color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f),
+                    color = fallbackBorderColor,
                     style = Stroke(width = strokePx),
                 )
                 drawContent()

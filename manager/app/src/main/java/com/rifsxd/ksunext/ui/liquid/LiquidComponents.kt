@@ -160,7 +160,7 @@ fun LiquidTopBarContainer(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val ambient = LocalAmbientBackdrop.current
-    val overlay = bodyBackdrop ?: LocalContentBackdrop.current
+    val overlay = bodyBackdrop
     val glassEnabled = LocalLiquidGlassEnabled.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
 
@@ -301,7 +301,7 @@ fun LiquidFloatingActionButton(
     content: @Composable BoxScope.() -> Unit,
 ) {
     val ambient = LocalAmbientBackdrop.current
-    val overlay = bodyBackdrop ?: LocalContentBackdrop.current
+    val overlay = bodyBackdrop
     val glassEnabled = LocalLiquidGlassEnabled.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val shape = RoundedCornerShape(18.dp)
