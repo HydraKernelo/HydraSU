@@ -15,17 +15,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 
 private val DarkColorScheme = darkColorScheme(
-    primary = DARK_ON_SURFACE,
-    onPrimary = DARK_BG,
-    primaryContainer = DARK_OUTLINE_VARIANT,
+    primary = PRIMARY,
+    onPrimary = Color(0xFF041420),
+    primaryContainer = HYDRA_NAVY,
     onPrimaryContainer = DARK_ON_SURFACE,
-    secondary = HYDRA_ACCENT_DARK,
-    onSecondary = DARK_BG,
+    secondary = PRIMARY_DARK,
+    onSecondary = Color(0xFF041E15),
     secondaryContainer = DARK_SURFACE_HIGH,
     onSecondaryContainer = DARK_ON_SURFACE,
-    tertiary = HYDRA_ACCENT_DARK,
+    tertiary = SECONDARY_DARK,
     onTertiary = DARK_BG,
-    tertiaryContainer = DARK_SURFACE_HIGH,
+    tertiaryContainer = DARK_SURFACE_HIGHEST,
     onTertiaryContainer = DARK_ON_SURFACE,
     background = DARK_BG,
     onBackground = DARK_ON_SURFACE,
@@ -40,24 +40,24 @@ private val DarkColorScheme = darkColorScheme(
     surfaceContainerHighest = DARK_SURFACE_HIGHEST,
     outline = DARK_OUTLINE,
     outlineVariant = DARK_OUTLINE_VARIANT,
-    error = Color(0xFFCFD6DF),
-    onError = DARK_BG,
-    errorContainer = DARK_SURFACE_HIGHEST,
-    onErrorContainer = DARK_ON_SURFACE
+    error = RED,
+    onError = Color(0xFF28050A),
+    errorContainer = Color(0xFF4A1822),
+    onErrorContainer = Color(0xFFFFDADE)
 )
 
 private val LightColorScheme = lightColorScheme(
-    primary = LIGHT_ON_SURFACE,
+    primary = PRIMARY_LIGHT,
     onPrimary = Color.White,
-    primaryContainer = LIGHT_SURFACE_HIGHEST,
-    onPrimaryContainer = LIGHT_ON_SURFACE,
-    secondary = HYDRA_ACCENT_LIGHT,
+    primaryContainer = Color(0xFFCFE4F7),
+    onPrimaryContainer = Color(0xFF0C2230),
+    secondary = SECONDARY_LIGHT,
     onSecondary = Color.White,
     secondaryContainer = LIGHT_SURFACE_HIGH,
     onSecondaryContainer = LIGHT_ON_SURFACE,
-    tertiary = HYDRA_ACCENT_LIGHT,
+    tertiary = Color(0xFF256D85),
     onTertiary = Color.White,
-    tertiaryContainer = LIGHT_SURFACE_HIGH,
+    tertiaryContainer = LIGHT_SURFACE_HIGHEST,
     onTertiaryContainer = LIGHT_ON_SURFACE,
     background = LIGHT_BG,
     onBackground = LIGHT_ON_SURFACE,
@@ -72,18 +72,18 @@ private val LightColorScheme = lightColorScheme(
     surfaceContainerHighest = LIGHT_SURFACE_HIGHEST,
     outline = LIGHT_OUTLINE,
     outlineVariant = LIGHT_OUTLINE_VARIANT,
-    error = Color(0xFF2B313B),
+    error = Color(0xFFC93B4B),
     onError = Color.White,
-    errorContainer = LIGHT_SURFACE_HIGHEST,
-    onErrorContainer = LIGHT_ON_SURFACE
+    errorContainer = Color(0xFFFFE0E4),
+    onErrorContainer = Color(0xFF470C15)
 )
 
-private val HydraShapes = Shapes(
-    extraSmall = RoundedCornerShape(6.dp),
-    small = RoundedCornerShape(6.dp),
-    medium = RoundedCornerShape(10.dp),
-    large = RoundedCornerShape(16.dp),
-    extraLarge = RoundedCornerShape(16.dp)
+private val HydraLiquidShapes = Shapes(
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(10.dp),
+    medium = RoundedCornerShape(16.dp),
+    large = RoundedCornerShape(22.dp),
+    extraLarge = RoundedCornerShape(26.dp)
 )
 
 fun Color.blend(other: Color, ratio: Float): Color {
@@ -126,12 +126,12 @@ fun KernelSUTheme(
             DarkColorScheme.copy(
                 background = AMOLED_BLACK,
                 surface = AMOLED_BLACK,
-                surfaceVariant = Color(0xFF14181E),
+                surfaceVariant = Color(0xFF0D151F),
                 surfaceContainerLowest = AMOLED_BLACK,
-                surfaceContainerLow = Color(0xFF0A0C0F),
-                surfaceContainer = Color(0xFF111419),
-                surfaceContainerHigh = Color(0xFF181C23),
-                surfaceContainerHighest = Color(0xFF20252E)
+                surfaceContainerLow = Color(0xFF070B10),
+                surfaceContainer = Color(0xFF0C141E),
+                surfaceContainerHigh = Color(0xFF121E2C),
+                surfaceContainerHighest = Color(0xFF1A2A3C)
             )
         }
         darkTheme -> DarkColorScheme
@@ -144,7 +144,7 @@ fun KernelSUTheme(
 
     MaterialTheme(
         colorScheme = colorScheme,
-        shapes = HydraShapes,
+        shapes = HydraLiquidShapes,
         typography = Typography,
         content = content
     )

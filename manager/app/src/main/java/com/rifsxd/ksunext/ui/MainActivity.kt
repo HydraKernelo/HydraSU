@@ -23,7 +23,7 @@ import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -71,6 +71,14 @@ import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.screen.BottomBarDestination
 import com.rifsxd.ksunext.ui.screen.FlashIt
+import androidx.compose.ui.graphics.Color
+import com.rifsxd.ksunext.ui.liquid.LiquidAmbientBackground
+import com.rifsxd.ksunext.ui.liquid.LiquidFloatingBottomBar
+import com.rifsxd.ksunext.ui.liquid.LocalAmbientBackdrop
+import com.rifsxd.ksunext.ui.liquid.LocalContentBackdrop
+import com.rifsxd.ksunext.ui.liquid.LocalLiquidGlassEnabled
+import com.rifsxd.ksunext.ui.liquid.liquidBackdropSource
+import com.rifsxd.ksunext.ui.liquid.rememberLiquidBackdrop
 import com.rifsxd.ksunext.ui.theme.KernelSUTheme
 import com.rifsxd.ksunext.ui.util.*
 import com.rifsxd.ksunext.ui.viewmodel.ModuleViewModel
@@ -207,6 +215,7 @@ class MainActivity : FragmentActivity() {
     var moduleActionId by mutableStateOf<String?>(null)
     var amoledModeState = mutableStateOf(false)
     var navBarEnabled = mutableStateOf(true)
+    var liquidGlassEnabled = mutableStateOf(true)
     private val handler = Handler(Looper.getMainLooper())
 
     val moduleViewModel: ModuleViewModel by viewModels()
@@ -238,6 +247,7 @@ class MainActivity : FragmentActivity() {
             val prefsInit = getSharedPreferences("settings", MODE_PRIVATE)
             amoledModeState.value = prefsInit.getBoolean("enable_amoled", false)
             navBarEnabled.value = prefsInit.getBoolean("enable_navbar", true)
+            liquidGlassEnabled.value = prefsInit.getBoolean("enable_liquid_glass", true)
         } catch (_: Exception) {}
 
         val isManager = Natives.isManager
@@ -261,7 +271,21 @@ class MainActivity : FragmentActivity() {
             handleIntent(intent)
 
         setContent { Box(modifier = Modifier.fillMaxSize()) {
-            KernelSUTheme(amoledMode = amoledModeState.value) {
+            val isDarkTheme = isSystemInDarkTheme()
+            KernelSUTheme(darkTheme = isDarkTheme, amoledMode = amoledModeState.value) {
+                val ambientBackdrop = rememberLiquidBackdrop()
+                val contentBackdrop = rememberLiquidBackdrop()
+
+                CompositionLocalProvider(
+                    LocalLiquidGlassEnabled provides liquidGlassEnabled.value,
+                    LocalAmbientBackdrop provides ambientBackdrop,
+                    LocalContentBackdrop provides contentBackdrop,
+                ) {
+                    LiquidAmbientBackground(
+                        amoledMode = amoledModeState.value,
+                        darkTheme = isDarkTheme,
+                        modifier = Modifier.liquidBackdropSource(ambientBackdrop),
+                    )
                 var showSplash by remember { mutableStateOf(true) }
                 var splashRotationTarget by remember { mutableStateOf(0f) }
                 val splashRotation by animateFloatAsState(
@@ -291,7 +315,7 @@ class MainActivity : FragmentActivity() {
                 ) { isSplashVisible ->
                     if (isSplashVisible) {
                         Box(
-                            modifier = Modifier.fillMaxSize().background(MaterialTheme.colorScheme.background),
+                            modifier = Modifier.fillMaxSize(),
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
@@ -410,9 +434,15 @@ class MainActivity : FragmentActivity() {
                         }
 
                         Scaffold(
+                            containerColor = Color.Transparent,
                             contentWindowInsets = WindowInsets(0, 0, 0, 0)
                         ) { innerPadding ->
                             Box(modifier = Modifier.fillMaxSize()) {
+                                Box(
+                                    modifier = Modifier
+                                        .fillMaxSize()
+                                        .liquidBackdropSource(contentBackdrop)
+                                ) {
                                 CompositionLocalProvider(
                                     LocalSnackbarHost provides snackBarHostState,
                                     LocalScrollState provides ScrollState(
@@ -546,19 +576,21 @@ class MainActivity : FragmentActivity() {
                                         }
                                     )
                                 }
+                                }
 
-                                // Floating Bottom Bar as overlay
+                                // Floating Liquid Glass Bottom Bar
                                 AnimatedVisibility(
                                     visible = showBottomBar,
                                     modifier = Modifier.align(Alignment.BottomCenter),
                                     enter = slideInVertically(initialOffsetY = { it }) + fadeIn(),
                                     exit = slideOutVertically(targetOffsetY = { it }) + fadeOut()
                                 ) {
-                                    BottomBar(navController, lastValidNavbarSelection)
+                                    LiquidFloatingBottomBar(navController, lastValidNavbarSelection, contentBackdrop)
                                 }
                             }
                         }
                     }
+                }
                 }
             }
 
@@ -638,6 +670,14 @@ class MainActivity : FragmentActivity() {
         navBarEnabled.value = enabled
     }
 
+    fun setLiquidGlassEnabled(enabled: Boolean) {
+        try {
+            val prefs = getSharedPreferences("settings", MODE_PRIVATE)
+            prefs.edit().putBoolean("enable_liquid_glass", enabled).apply()
+        } catch (_: Exception) {}
+        liquidGlassEnabled.value = enabled
+    }
+
     override fun onStart() {
         super.onStart()
         com.rifsxd.ksunext.ui.util.AppLockManager.onActivityStart()
@@ -694,215 +734,3 @@ class MainActivity : FragmentActivity() {
     }
 }
 
-@Composable
-private fun BottomBar(
-    navController: NavHostController,
-    lastValidSelection: MutableState<Int>
-) {
-    val navigator = navController.rememberDestinationsNavigator()
-    val isManager = Natives.isManager
-    val fullFeatured = Natives.isFullFeatured()
-
-    val visibleDestinations = remember(fullFeatured) {
-        BottomBarDestination.entries.filter { fullFeatured || !it.rootRequired }
-    }
-
-    val currentBackStackEntry by navController.currentBackStackEntryAsState()
-    val currentRoute = currentBackStackEntry?.destination?.route
-
-    val isOnBackStack = visibleDestinations.map { destination ->
-        navController.isRouteOnBackStackAsState(destination.direction).value
-    }
-
-    val selectedIndex = run {
-        val exactMatch = visibleDestinations.indexOfFirst { it.direction.route == currentRoute }
-        if (exactMatch != -1) exactMatch
-        else isOnBackStack.indexOfLast { it }
-    }
-
-    if (selectedIndex != -1) lastValidSelection.value = selectedIndex
-    val effectiveSelectedIndex = if (selectedIndex != -1) selectedIndex else lastValidSelection.value
-
-    // Drag state
-    var isDraggingPill by remember { mutableStateOf(false) }
-    var dragTargetIndex by remember { mutableStateOf(effectiveSelectedIndex) }
-
-    // During drag, animate toward dragTargetIndex; otherwise animate toward effectiveSelectedIndex
-    val animatedSelectedIndex by animateFloatAsState(
-        targetValue = (if (isDraggingPill) dragTargetIndex else effectiveSelectedIndex).toFloat(),
-        animationSpec = if (isDraggingPill) {
-            spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMedium)
-        } else {
-            spring(dampingRatio = Spring.DampingRatioMediumBouncy, stiffness = Spring.StiffnessLow)
-        },
-        label = "selectedIndex"
-    )
-
-    fun navigateToIndex(index: Int) {
-        val destination = visibleDestinations.getOrNull(index) ?: return
-        if (destination.direction.route == currentRoute) return
-        navigator.navigate(destination.direction) {
-            popUpTo(NavGraphs.root.startRoute) { saveState = true }
-            launchSingleTop = true
-            restoreState = true
-        }
-    }
-
-    BoxWithConstraints(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(
-                bottom = WindowInsets.navigationBars
-                    .asPaddingValues()
-                    .calculateBottomPadding()
-            )
-    ) {
-        val screenWidth = maxWidth
-        val horizontalScreenPadding = when {
-            screenWidth > 600.dp -> 32.dp
-            screenWidth > 400.dp -> 24.dp
-            else -> 16.dp
-        }
-
-        Box(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(horizontal = horizontalScreenPadding, vertical = 16.dp),
-            contentAlignment = Alignment.Center
-        ) {
-            Surface(
-                modifier = Modifier.wrapContentWidth(),
-                shape = RoundedCornerShape(10.dp),
-                color = MaterialTheme.colorScheme.surfaceContainerHigh,
-                tonalElevation = 0.dp,
-                shadowElevation = 0.dp,
-                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
-            ) {
-                val itemSize = 48.dp
-                val itemSpacing = 4.dp
-                val containerPadding = 4.dp
-
-                val navBarWidth = (itemSize * visibleDestinations.size) +
-                        (itemSpacing * (visibleDestinations.size - 1)) +
-                        (containerPadding * 2)
-
-                val density = LocalDensity.current
-                val itemSizePx = with(density) { itemSize.toPx() }
-                val itemSpacingPx = with(density) { itemSpacing.toPx() }
-                val containerPaddingPx = with(density) { containerPadding.toPx() }
-
-                Box(
-                    modifier = Modifier
-                        .width(navBarWidth)
-                        .height(56.dp)
-                        .pointerInput(visibleDestinations, effectiveSelectedIndex) {
-                            detectDragGestures(
-                                onDragStart = { offset ->
-                                    val extraTouchArea = with(density) { 20.dp.toPx() }
-
-                                    val pillLeft = containerPaddingPx +
-                                            effectiveSelectedIndex * (itemSizePx + itemSpacingPx) - extraTouchArea
-
-                                    val pillRight = pillLeft + itemSizePx + (extraTouchArea * 2)
-
-                                    if (offset.x in pillLeft..pillRight) {
-                                        isDraggingPill = true
-                                        dragTargetIndex = effectiveSelectedIndex
-                                    }
-                                },
-                                onDragEnd = {
-                                    if (isDraggingPill) {
-                                        navigateToIndex(dragTargetIndex)
-                                        isDraggingPill = false
-                                    }
-                                },
-                                onDragCancel = {
-                                    isDraggingPill = false
-                                },
-                                onDrag = { change, _ ->
-                                    if (isDraggingPill) {
-                                        change.consume()
-                                        // Map finger X to nearest icon index
-                                        val index = ((change.position.x - containerPaddingPx) /
-                                                (itemSizePx + itemSpacingPx))
-                                            .toInt()
-                                            .coerceIn(0, visibleDestinations.lastIndex)
-                                        dragTargetIndex = index
-                                    }
-                                }
-                            )
-                        }
-                ) {
-                    var totalWidth by remember { mutableStateOf(0) }
-
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(horizontal = containerPadding)
-                            .onSizeChanged { totalWidth = it.width }
-                    ) {
-                        // Sliding pill indicator
-                        if (totalWidth > 0 && visibleDestinations.isNotEmpty()) {
-                            val indicatorOffset = (itemSizePx + itemSpacingPx) * animatedSelectedIndex
-
-                            Box(
-                                modifier = Modifier
-                                    .fillMaxHeight()
-                                    .padding(vertical = 4.dp)
-                                    .offset {
-                                        IntOffset(x = indicatorOffset.toInt(), y = 0)
-                                    }
-                                    .width(itemSize)
-                                    .graphicsLayer {
-                                        scaleX = if (isDraggingPill) 1.04f else 1f
-                                        scaleY = if (isDraggingPill) 1.04f else 1f
-                                    },
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(itemSize)
-                                        .background(
-                                            color = MaterialTheme.colorScheme.primary,
-                                            shape = RoundedCornerShape(6.dp)
-                                        )
-                                )
-                            }
-                        }
-                        // Navigation items
-                        Row(
-                            modifier = Modifier.fillMaxSize(),
-                            horizontalArrangement = Arrangement.spacedBy(itemSpacing),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            visibleDestinations.forEachIndexed { index, destination ->
-                                val isSelected = index == (if (isDraggingPill) dragTargetIndex else effectiveSelectedIndex)
-
-                                Box(
-                                    modifier = Modifier
-                                        .size(itemSize)
-                                        .clip(RoundedCornerShape(6.dp))
-                                        .clickable {
-                                            if (destination.direction.route == currentRoute) return@clickable
-                                            navigateToIndex(index)
-                                        },
-                                    contentAlignment = Alignment.Center
-                                ) {
-                                    Icon(
-                                        if (isSelected) destination.iconSelected else destination.iconNotSelected,
-                                        stringResource(destination.label),
-                                        tint = if (isSelected) {
-                                            MaterialTheme.colorScheme.onPrimary
-                                        } else {
-                                            MaterialTheme.colorScheme.onSurfaceVariant
-                                        }
-                                    )
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-        }
-    }
-}

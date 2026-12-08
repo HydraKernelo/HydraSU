@@ -1,5 +1,8 @@
 package com.rifsxd.ksunext.ui.screen
 
+import androidx.compose.ui.graphics.Color
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
+
 import android.app.Activity
 import android.content.Intent
 import android.net.Uri
@@ -168,12 +171,16 @@ fun InstallScreen(navigator: DestinationsNavigator) {
     } else null
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
+            LiquidTopBarContainer {
+
             TopBar(
                 onBack = dropUnlessResumed { navigator.popBackStack() },
                 onLkmUpload = if (kernelVersion.isGKI()) onLkmUpload else null,
                 scrollBehavior = scrollBehavior
             )
+            }
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
@@ -468,6 +475,7 @@ private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
         title = { Text(
                 text = stringResource(R.string.install),
                 style = MaterialTheme.typography.titleLarge,

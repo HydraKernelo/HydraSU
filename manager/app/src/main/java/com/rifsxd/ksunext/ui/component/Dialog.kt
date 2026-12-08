@@ -14,6 +14,8 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.wrapContentHeight
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import com.rifsxd.ksunext.ui.liquid.LiquidDialogSurface
+import com.rifsxd.ksunext.ui.liquid.LocalLiquidGlassEnabled
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -384,10 +386,12 @@ private fun LoadingDialog() {
         onDismissRequest = {},
         properties = DialogProperties(dismissOnClickOutside = false, dismissOnBackPress = false)
     ) {
-        Surface(
-            modifier = Modifier.size(100.dp), shape = RoundedCornerShape(8.dp)
+        LiquidDialogSurface(
+            modifier = Modifier.size(108.dp),
+            shape = RoundedCornerShape(24.dp),
         ) {
             Box(
+                modifier = Modifier.size(108.dp),
                 contentAlignment = Alignment.Center,
             ) {
                 CircularProgressIndicator()
@@ -398,9 +402,16 @@ private fun LoadingDialog() {
 
 @Composable
 private fun ConfirmDialog(visuals: ConfirmDialogVisuals, confirm: () -> Unit, dismiss: () -> Unit) {
+    val glassEnabled = LocalLiquidGlassEnabled.current
     AlertDialog(
         onDismissRequest = {
             dismiss()
+        },
+        shape = RoundedCornerShape(26.dp),
+        containerColor = if (glassEnabled) {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.88f)
+        } else {
+            AlertDialogDefaults.containerColor
         },
         title = {
             Text(

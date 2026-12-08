@@ -33,7 +33,8 @@ import androidx.compose.material.icons.outlined.Download
 import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.*
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
@@ -77,6 +78,10 @@ import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.ui.component.ConfirmResult
 import com.rifsxd.ksunext.ui.component.SearchAppBar
+import com.rifsxd.ksunext.ui.liquid.LiquidFloatingActionButton
+import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
+import com.rifsxd.ksunext.ui.liquid.liquidBackdropSource
+import com.rifsxd.ksunext.ui.liquid.rememberLiquidBackdrop
 import com.rifsxd.ksunext.ui.component.rememberConfirmDialog
 import com.rifsxd.ksunext.ui.component.rememberLoadingDialog
 import com.rifsxd.ksunext.ui.component.ShortcutDialog
@@ -162,6 +167,7 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
     }
 
     val listState = rememberLazyListState()
+    val bodyBackdrop = rememberLiquidBackdrop()
 
     val scrollState = LocalScrollState.current
     val navBarEnabled = LocalNavBarEnabled.current
@@ -169,6 +175,7 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             SearchAppBar(
                 title = {
@@ -432,10 +439,30 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
                         }
                     }
                 },
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
+                bodyBackdrop = bodyBackdrop
             )
         },
-        floatingActionButton = {},
+        floatingActionButton = {
+            if (!hideInstallButton && !hasMagisk) {
+                LiquidFloatingActionButton(
+                    onClick = {
+                        val intent = Intent(Intent.ACTION_GET_CONTENT).apply {
+                            type = "application/zip"
+                            putExtra(Intent.EXTRA_ALLOW_MULTIPLE, true)
+                        }
+                        selectZipLauncher.launch(intent)
+                    },
+                    bodyBackdrop = bodyBackdrop,
+                    modifier = Modifier.padding(bottom = navBarPadding),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Add,
+                        contentDescription = stringResource(id = R.string.module_install)
+                    )
+                }
+            }
+        },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         snackbarHost = {
             SnackbarHost(
@@ -485,7 +512,10 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
                                 modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                             }
                         },
-                    boxModifier = Modifier.padding(innerPadding),
+                    boxModifier = Modifier
+                        .fillMaxSize()
+                        .liquidBackdropSource(bodyBackdrop),
+                    topPadding = innerPadding.calculateTopPadding(),
                     onInstallModule = {
                         navigator.navigate(FlashScreenDestination(FlashIt.FlashModules(listOf(it))))
                     },
@@ -517,6 +547,7 @@ private fun ModuleList(
     viewModel: ModuleViewModel,
     modifier: Modifier = Modifier,
     boxModifier: Modifier = Modifier,
+    topPadding: androidx.compose.ui.unit.Dp = 0.dp,
     onInstallModule: (Uri) -> Unit,
     onClickModule: (id: String, name: String, hasWebUi: Boolean) -> Unit,
     context: Context,
@@ -683,18 +714,29 @@ private fun ModuleList(
     }
 
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+    val pullRefreshState = rememberPullToRefreshState()
     PullToRefreshBox(
         modifier = boxModifier,
+        state = pullRefreshState,
         isRefreshing = viewModel.isRefreshing,
         onRefresh = {
             haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
             viewModel.fetchModuleList()
+        },
+        indicator = {
+            PullToRefreshDefaults.Indicator(
+                state = pullRefreshState,
+                isRefreshing = viewModel.isRefreshing,
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = topPadding)
+            )
         }
     ) {
         val scrollState = LocalScrollState.current
         val navBarEnabled = LocalNavBarEnabled.current
         val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
-        val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
+        val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 104.dp
 
         LazyColumn(
             state = listState,
@@ -703,7 +745,7 @@ private fun ModuleList(
             verticalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(
                 start = 16.dp,
-                top = 16.dp,
+                top = topPadding + 16.dp,
                 end = 16.dp,
                 bottom = 16.dp + navBarPadding
             )
@@ -947,10 +989,11 @@ fun ModuleItem(
         }
     }
 
-    Card(
+    LiquidGlassCard(
+        shape = RoundedCornerShape(22.dp),
         modifier = Modifier
             .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
+            .clip(RoundedCornerShape(22.dp))
             .combinedClickable(
                 onClick = onExpandToggle,
                 onLongClick = {

@@ -1,5 +1,8 @@
 package com.rifsxd.ksunext.ui.screen
 
+import androidx.compose.ui.graphics.Color
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
+
 import android.content.ClipData
 import android.widget.Toast
 import androidx.compose.animation.*
@@ -91,7 +94,10 @@ fun AppProfileTemplateScreen(
     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
+            LiquidTopBarContainer {
+
             val clipboard = LocalClipboard.current
             val context = LocalContext.current
             val showToast = fun(msg: String) {
@@ -143,6 +149,7 @@ fun AppProfileTemplateScreen(
                         },
                         scrollBehavior = scrollBehavior
                     )
+            }
         },
         floatingActionButton = {},
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -265,6 +272,7 @@ private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
         title = {
             Text(
                 text = stringResource(R.string.settings_profile_template),

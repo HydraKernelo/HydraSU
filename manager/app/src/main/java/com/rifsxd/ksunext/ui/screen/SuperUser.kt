@@ -14,7 +14,7 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.Article
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.material3.*
-import androidx.compose.material3.pulltorefresh.PullToRefreshBox
+import androidx.compose.material3.pulltorefresh.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,6 +46,9 @@ import com.rifsxd.ksunext.ksuApp
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SearchAppBar
+import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
+import com.rifsxd.ksunext.ui.liquid.liquidBackdropSource
+import com.rifsxd.ksunext.ui.liquid.rememberLiquidBackdrop
 import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
 import kotlinx.coroutines.launch
 
@@ -57,6 +60,8 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
     val scope = rememberCoroutineScope()
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val listState = rememberLazyListState()
+    val bodyBackdrop = rememberLiquidBackdrop()
+    val pullRefreshState = rememberPullToRefreshState()
     // Bottom bar scroll tracking
     val bottomBarScrollState = LocalScrollState.current
     val bottomBarScrollConnection = if (bottomBarScrollState != null) {
@@ -76,6 +81,7 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
             SearchAppBar(
                 title = {
@@ -133,25 +139,41 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
                         }
                     }
                 },
-                scrollBehavior = scrollBehavior
+                scrollBehavior = scrollBehavior,
+                bodyBackdrop = bodyBackdrop
             )
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
         val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
 
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidBackdropSource(bodyBackdrop)
+        ) {
         PullToRefreshBox(
-            modifier = Modifier.padding(innerPadding),
+            modifier = Modifier.fillMaxSize(),
+            state = pullRefreshState,
             onRefresh = {
                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.LongPress)
                 scope.launch { viewModel.fetchAppList() }
             },
-            isRefreshing = viewModel.isRefreshing
+            isRefreshing = viewModel.isRefreshing,
+            indicator = {
+                PullToRefreshDefaults.Indicator(
+                    state = pullRefreshState,
+                    isRefreshing = viewModel.isRefreshing,
+                    modifier = Modifier
+                        .align(Alignment.TopCenter)
+                        .padding(top = innerPadding.calculateTopPadding())
+                )
+            }
         ) {
             val scrollState = LocalScrollState.current
             val navBarEnabled = LocalNavBarEnabled.current
             val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
-            val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
+            val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 104.dp
 
             LazyColumn(
                 state = listState,
@@ -166,10 +188,10 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
                             modifier.nestedScroll(scrollBehavior.nestedScrollConnection)
                         }
                     },
-                verticalArrangement = Arrangement.spacedBy(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
                 contentPadding = PaddingValues(
                     start = 16.dp,
-                    top = 16.dp,
+                    top = innerPadding.calculateTopPadding() + 16.dp,
                     end = 16.dp,
                     bottom = 16.dp + navBarPadding
                 )
@@ -184,6 +206,7 @@ fun SuperUserScreen(navigator: DestinationsNavigator) {
                 }
             }
         }
+        }
     }
 }
 
@@ -197,11 +220,10 @@ private fun AppItem(
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
     val developerOptionsEnabled = prefs.getBoolean("enable_developer_options", false)
 
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(MaterialTheme.shapes.medium)
-            .clickable(onClick = onClickListener)
+    LiquidGlassCard(
+        shape = RoundedCornerShape(20.dp),
+        onClick = onClickListener,
+        modifier = Modifier.fillMaxWidth()
     ) {
         ListItem(
             modifier = Modifier.fillMaxWidth(),

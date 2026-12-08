@@ -21,7 +21,11 @@ import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.tooling.preview.Preview
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
+import com.rifsxd.ksunext.ui.liquid.LiquidBackdropState
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
 
 private const val TAG = "SearchBar"
 
@@ -36,7 +40,8 @@ fun SearchAppBar(
     onConfirm: (() -> Unit)? = null,
     actionsContent: @Composable (() -> Unit)? = null,
     dropdownContent: @Composable (() -> Unit)? = null,
-    scrollBehavior: TopAppBarScrollBehavior? = null
+    scrollBehavior: TopAppBarScrollBehavior? = null,
+    bodyBackdrop: LiquidBackdropState? = null,
 ) {
     val keyboardController = LocalSoftwareKeyboardController.current
     val focusRequester = remember { FocusRequester() }
@@ -51,8 +56,13 @@ fun SearchAppBar(
         }
     }
 
-    TopAppBar(
-        title = {
+    LiquidTopBarContainer(bodyBackdrop = bodyBackdrop) {
+        TopAppBar(
+            colors = TopAppBarDefaults.topAppBarColors(
+                containerColor = Color.Transparent,
+                scrolledContainerColor = Color.Transparent,
+            ),
+            title = {
             Box {
                 AnimatedVisibility(
                     modifier = Modifier.align(Alignment.CenterStart),
@@ -88,6 +98,7 @@ fun SearchAppBar(
                                 content = { Icon(Icons.Filled.Close, null) }
                             )
                         },
+                        shape = RoundedCornerShape(16.dp),
                         maxLines = 1,
                         singleLine = true,
                         keyboardOptions = KeyboardOptions.Default.copy(imeAction = ImeAction.Done),
@@ -130,7 +141,8 @@ fun SearchAppBar(
         },
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior
-    )
+        )
+    }
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

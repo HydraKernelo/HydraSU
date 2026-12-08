@@ -13,6 +13,9 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.material3.ListItemDefaults
 import androidx.compose.material3.ListItemColors
+import com.dergoogler.mmrl.ui.component.LabelItem
+import com.dergoogler.mmrl.ui.component.text.TextRow
+import com.rifsxd.ksunext.ui.liquid.LiquidSwitch
 
 @Composable
 fun SwitchItem(
@@ -27,7 +30,6 @@ fun SwitchItem(
     onCheckedChange: (Boolean) -> Unit,
 ) {
     val interactionSource = remember { MutableInteractionSource() }
-    val switchInteractionSource = remember { MutableInteractionSource() }
     val stateAlpha = remember(checked, enabled) { Modifier.alpha(if (enabled) 1f else 0.5f) }
 
     ListItem(
@@ -43,48 +45,49 @@ fun SwitchItem(
         ),
         colors = colors,
         headlineContent = {
-            Text(
-                modifier = Modifier.then(stateAlpha),
-                text = title,
-                style = MaterialTheme.typography.titleMedium,
-                fontWeight = FontWeight.Medium
-            )
+            TextRow(
+                leadingContent = if (beta) {
+                    {
+                        LabelItem(
+                            modifier = Modifier.then(stateAlpha),
+                            text = "Beta"
+                        )
+                    }
+                } else null
+            ) {
+                Text(
+                    modifier = Modifier.then(stateAlpha),
+                    text = title,
+                    style = MaterialTheme.typography.titleMedium,
+                    fontWeight = FontWeight.SemiBold
+                )
+            }
         },
         leadingContent = icon?.let {
             {
                 Icon(
                     modifier = Modifier.then(stateAlpha),
                     imageVector = icon,
-                    contentDescription = title,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                    contentDescription = title
                 )
             }
         },
         trailingContent = {
-            Switch(
+            LiquidSwitch(
                 checked = checked,
                 enabled = enabled,
                 onCheckedChange = onCheckedChange,
-                interactionSource = switchInteractionSource,
-                colors = SwitchDefaults.colors(
-                    checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                    checkedTrackColor = MaterialTheme.colorScheme.primary,
-                    uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                    uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                    uncheckedBorderColor = MaterialTheme.colorScheme.outline
-                )
             )
         },
-        supportingContent = if (summary != null) {
-            {
+        supportingContent = {
+            if (summary != null) {
                 Text(
                     modifier = Modifier.then(stateAlpha),
                     text = summary,
-                    style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
             }
-        } else null
+        }
     )
 }
 

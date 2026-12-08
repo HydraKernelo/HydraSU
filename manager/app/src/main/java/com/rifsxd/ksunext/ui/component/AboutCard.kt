@@ -3,9 +3,8 @@ package com.rifsxd.ksunext.ui.component
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
@@ -25,17 +24,14 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.rifsxd.ksunext.BuildConfig
 import com.rifsxd.ksunext.R
+import com.rifsxd.ksunext.ui.liquid.LiquidDialogSurface
 
 @Preview
 @Composable
 fun AboutCard() {
-    Card(
+    LiquidDialogSurface(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(24.dp),
     ) {
         Row(
             modifier = Modifier
@@ -65,9 +61,9 @@ private fun AboutCardContent() {
     ) {
         Row {
             Surface(
-                modifier = Modifier.size(40.dp),
+                modifier = Modifier.size(44.dp),
                 color = colorResource(id = R.color.ic_launcher_background),
-                shape = RoundedCornerShape(10.dp)
+                shape = CircleShape
             ) {
                 Image(
                     painter = painterResource(id = R.mipmap.ic_launcher_foreground),
@@ -76,7 +72,7 @@ private fun AboutCardContent() {
                 )
             }
 
-            Spacer(modifier = Modifier.width(12.dp))
+            Spacer(modifier = Modifier.width(14.dp))
 
             Column {
                 Text(
@@ -85,7 +81,6 @@ private fun AboutCardContent() {
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 18.sp
                 )
-                Spacer(modifier = Modifier.height(4.dp))
                 Text(
                     BuildConfig.VERSION_NAME,
                     style = MaterialTheme.typography.bodySmall,
@@ -111,11 +106,11 @@ private fun AboutCardContent() {
                     ),
                     linkStyles = TextLinkStyles(
                         style = SpanStyle(
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = MaterialTheme.colorScheme.primary,
                             textDecoration = TextDecoration.Underline
                         ),
                         pressedStyle = SpanStyle(
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = MaterialTheme.colorScheme.primary,
                             background = MaterialTheme.colorScheme.secondaryContainer,
                             textDecoration = TextDecoration.Underline
                         )
@@ -139,11 +134,11 @@ private fun AboutCardContent() {
                     ),
                     linkStyles = TextLinkStyles(
                         style = SpanStyle(
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = MaterialTheme.colorScheme.primary,
                             textDecoration = TextDecoration.Underline
                         ),
                         pressedStyle = SpanStyle(
-                            color = MaterialTheme.colorScheme.secondary,
+                            color = MaterialTheme.colorScheme.primary,
                             background = MaterialTheme.colorScheme.secondaryContainer,
                             textDecoration = TextDecoration.Underline
                         )

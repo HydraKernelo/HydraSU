@@ -84,6 +84,14 @@ import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.screen.BottomBarDestination
 import com.rifsxd.ksunext.ui.trackScroll 
 import com.rifsxd.ksunext.ui.rememberScrollConnection
+import com.rifsxd.ksunext.ui.liquid.LiquidBackdropState
+import com.rifsxd.ksunext.ui.liquid.LiquidButton
+import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
+import com.rifsxd.ksunext.ui.liquid.LiquidHeroCard
+import com.rifsxd.ksunext.ui.liquid.LiquidTonalButton
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
+import com.rifsxd.ksunext.ui.liquid.liquidBackdropSource
+import com.rifsxd.ksunext.ui.liquid.rememberLiquidBackdrop
 import java.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -115,6 +123,8 @@ fun HomeScreen(navigator: DestinationsNavigator) {
     val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 96.dp
     
+    val bodyBackdrop = rememberLiquidBackdrop()
+
     // Create scroll connection for bottom bar
     val bottomBarScrollConnection = if (bottomBarScrollState != null) {
         rememberScrollConnection(
@@ -126,31 +136,38 @@ fun HomeScreen(navigator: DestinationsNavigator) {
     } else null
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            TopBar(
-                kernelVersion,
-                ksuVersion,
-                onInstallClick = {
-                    navigator.navigate(InstallScreenDestination)
-                },
-                onSettingsClick = {
-                    navigator.navigate(SettingScreenDestination) {
-                        popUpTo(NavGraphs.root.startRoute) {
-                            saveState = true
+            LiquidTopBarContainer(bodyBackdrop = bodyBackdrop) {
+                TopBar(
+                    kernelVersion,
+                    ksuVersion,
+                    onInstallClick = {
+                        navigator.navigate(InstallScreenDestination)
+                    },
+                    onSettingsClick = {
+                        navigator.navigate(SettingScreenDestination) {
+                            popUpTo(NavGraphs.root.startRoute) {
+                                saveState = true
+                            }
+                            launchSingleTop = true
+                            restoreState = true
                         }
-                        launchSingleTop = true
-                        restoreState = true
-                    }
-                },
-                navBarEnabled = LocalNavBarEnabled.current?.value ?: true,
-                scrollBehavior = scrollBehavior
-            )
+                    },
+                    navBarEnabled = LocalNavBarEnabled.current?.value ?: true,
+                    scrollBehavior = scrollBehavior
+                )
+            }
         },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidBackdropSource(bodyBackdrop)
+        ) {
         Column(
             modifier = Modifier
-                .padding(innerPadding)
                 // Chain scroll connections - bottom bar tracking first, then topbar behavior
                 .let { modifier ->
                     if (bottomBarScrollConnection != null) {
@@ -162,7 +179,7 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                     }
                 }
                 .verticalScroll(rememberScrollState())
-                .padding(top = 16.dp)
+                .padding(top = innerPadding.calculateTopPadding() + 16.dp)
                 .padding(bottom = navBarPadding)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -279,22 +296,17 @@ fun HomeScreen(navigator: DestinationsNavigator) {
             ContributorsCard()
             Spacer(Modifier)
         }
+        }
     }
 }
 
 @Composable
 private fun SuperuserCard(onClick: (() -> Unit)? = null) {
     val count = getSuperuserCount()
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier
-            .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(16.dp))
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+    LiquidGlassCard(
+        shape = RoundedCornerShape(22.dp),
+        onClick = onClick,
+        modifier = Modifier.height(IntrinsicSize.Min)
     ) {
         Column(
             modifier = Modifier
@@ -352,16 +364,10 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier
-            .height(IntrinsicSize.Min)
-            .clip(RoundedCornerShape(16.dp))
-            .then(if (onClick != null) Modifier.clickable { onClick() } else Modifier)
+    LiquidGlassCard(
+        shape = RoundedCornerShape(22.dp),
+        onClick = onClick,
+        modifier = Modifier.height(IntrinsicSize.Min)
     ) {
         Column(
             modifier = Modifier
@@ -468,27 +474,21 @@ fun UpdateCard() {
         exit = shrinkVertically() + fadeOut()
     ) {
         val updateDialog = rememberConfirmDialog(onConfirm = { uriHandler.openUri(newVersionUrl) })
-        Card(
-            shape = RoundedCornerShape(16.dp),
-            modifier = Modifier
-                .clip(RoundedCornerShape(16.dp))
-                .clickable {
-                    if (changelog.isEmpty()) {
-                        uriHandler.openUri(newVersionUrl)
-                    } else {
-                        updateDialog.showConfirm(
-                            title = title,
-                            content = changelog,
-                            markdown = true,
-                            confirm = updateText
-                        )
-                    }
-                },
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surfaceContainerHigh,
-                contentColor = MaterialTheme.colorScheme.onSurface
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        LiquidGlassCard(
+            shape = RoundedCornerShape(22.dp),
+            chromaticAberration = 0.2f,
+            onClick = {
+                if (changelog.isEmpty()) {
+                    uriHandler.openUri(newVersionUrl)
+                } else {
+                    updateDialog.showConfirm(
+                        title = title,
+                        content = changelog,
+                        markdown = true,
+                        confirm = updateText
+                    )
+                }
+            },
         ) {
             Column(
                 modifier = Modifier
@@ -682,8 +682,8 @@ private fun TopBar(
             }
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
         ),
         actions = {
             if (!navBarEnabled) {
@@ -751,40 +751,18 @@ private fun StatusCard(
     onClickInstall: () -> Unit = {}
 ) {
     val isWorking = ksuVersionParam != null
-    val containerColor = if (isWorking) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.surfaceContainerHigh
-    }
-    val contentColor = if (isWorking) {
-        MaterialTheme.colorScheme.onPrimary
-    } else {
-        MaterialTheme.colorScheme.onSurface
-    }
-    val secondaryColor = if (isWorking) {
-        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.78f)
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val contentColor = LocalContentColor.current
+    val secondaryColor = contentColor.copy(alpha = 0.78f)
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = containerColor,
-            contentColor = contentColor
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
-            .then(
-                if (!isWorking) Modifier.clickable { onClickInstall() } else Modifier
-            )
+    LiquidHeroCard(
+        isWorking = isWorking,
+        shape = RoundedCornerShape(24.dp),
+        onClick = if (!isWorking) onClickInstall else null,
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(20.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             when {
@@ -903,21 +881,19 @@ fun WarningCard(
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = color,
-            contentColor = contentColor
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .clip(RoundedCornerShape(16.dp))
+    LiquidGlassCard(
+        shape = RoundedCornerShape(22.dp),
+        tintColor = if (color == MaterialTheme.colorScheme.error) {
+            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f)
+        } else {
+            color.copy(alpha = 0.65f)
+        },
+        onClick = onClick,
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .then(onClick?.let { Modifier.clickable { it() } } ?: Modifier)
                 .padding(16.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
@@ -1027,17 +1003,14 @@ private fun InfoCard(autoExpand: Boolean = false) {
         }
     }
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    LiquidGlassCard(
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp)
+                .padding(18.dp)
         ) {
             @Composable
             fun InfoCardItem(label: String, content: String, icon: Any? = null) {
@@ -1312,17 +1285,14 @@ fun ContributorsCard() {
         )
     )
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    LiquidGlassCard(
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             verticalArrangement = Arrangement.spacedBy(12.dp)
         ) {
             Text(
@@ -1467,17 +1437,14 @@ fun IssueReportCard() {
     val githubIssueUrl = stringResource(R.string.issue_report_github_link)
     val telegramUrl = stringResource(R.string.issue_report_telegram_link)
 
-    Card(
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainer
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+    LiquidGlassCard(
+        shape = RoundedCornerShape(22.dp),
+        modifier = Modifier.fillMaxWidth()
     ) {
         Row(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(16.dp),
+                .padding(18.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
             Column(modifier = Modifier.weight(1f)) {

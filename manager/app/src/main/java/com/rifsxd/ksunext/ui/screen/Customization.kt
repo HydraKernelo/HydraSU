@@ -15,6 +15,7 @@ import androidx.compose.material.icons.automirrored.outlined.ArrowBack
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.ViewCarousel
+import androidx.compose.material.icons.outlined.AutoAwesome
 import androidx.compose.material.icons.outlined.Dock
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -43,7 +44,14 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.navigation.EmptyDestinationsNavigator
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
 import com.rifsxd.ksunext.ui.component.SwitchItem
+import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
+import com.rifsxd.ksunext.ui.liquid.LocalLiquidGlassEnabled
+import com.rifsxd.ksunext.ui.liquid.liquidBackdropSource
+import com.rifsxd.ksunext.ui.liquid.rememberLiquidBackdrop
 import com.rifsxd.ksunext.ui.util.refreshActivity
 import com.rifsxd.ksunext.ui.util.LocalSnackbarHost
 import com.rifsxd.ksunext.ui.util.LocaleHelper
@@ -74,6 +82,7 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
 
     val scrollState = LocalScrollState.current
     val navBarEnabled = LocalNavBarEnabled.current
+    val bodyBackdrop = rememberLiquidBackdrop()
     val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
     val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 96.dp
 
@@ -99,21 +108,27 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
         ?: LocaleHelper.SYSTEM_LANGUAGE_TAG
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            TopBar(
-                onBack = dropUnlessResumed {
-                    navigator.popBackStack()
-                },
-                scrollBehavior = scrollBehavior
-            )
+            LiquidTopBarContainer(bodyBackdrop = bodyBackdrop) {
+                TopBar(
+                    onBack = dropUnlessResumed {
+                        navigator.popBackStack()
+                    },
+                    scrollBehavior = scrollBehavior
+                )
+            }
         },
         snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { paddingValues ->
-    
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidBackdropSource(bodyBackdrop)
+        ) {
         Column(
             modifier = Modifier
-                .padding(paddingValues)
                 .let { modifier ->
                     if (bottomBarScrollConnection != null) {
                         modifier
@@ -124,13 +139,24 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                     }
                 }
                 .verticalScroll(rememberScrollState())
+                .padding(
+                    top = paddingValues.calculateTopPadding() + 16.dp,
+                    bottom = navBarPadding + 16.dp,
+                    start = 16.dp,
+                    end = 16.dp,
+                )
         ) {
+            LiquidGlassCard(
+                modifier = Modifier.fillMaxWidth(),
+                shape = RoundedCornerShape(22.dp),
+            ) {
 
             val language = stringResource(id = R.string.settings_language)
             val currentLanguageDisplay = currentAppLocale?.let { it.getDisplayName(it) }
                 ?: stringResource(R.string.system_default)
 
             ListItem(
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 leadingContent = { Icon(Icons.Outlined.Translate, language) },
                 headlineContent = { Text(
                     text = language,
@@ -153,7 +179,8 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                     icon = Icons.Outlined.ViewCarousel,
                     title = stringResource(id = R.string.settings_banner),
                     summary = stringResource(id = R.string.settings_banner_summary),
-                    checked = useBanner
+                    checked = useBanner,
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 ) {
                     prefs.edit { putBoolean("use_banner", it) }
                     useBanner = it
@@ -171,7 +198,8 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                     icon = Icons.Outlined.Contrast,
                     title = stringResource(id = R.string.settings_amoled_mode),
                     summary = stringResource(id = R.string.settings_amoled_mode_summary),
-                    checked = enableAmoled
+                    checked = enableAmoled,
+                    colors = ListItemDefaults.colors(containerColor = Color.Transparent)
                 ) { checked ->
                     activity?.setAmoledMode(checked)
                     enableAmoled = checked
@@ -188,11 +216,30 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 icon = Icons.Outlined.Dock,
                 title = stringResource(id = R.string.settings_navbar),
                 summary = stringResource(id = R.string.settings_navbar_summary),
-                checked = enableNavBar
+                checked = enableNavBar,
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) { checked ->
                 activity?.setNavBarEnabled(checked)
                 enableNavBar = checked
             }
+
+            var enableLiquidGlass by rememberSaveable {
+                mutableStateOf(
+                    prefs.getBoolean("enable_liquid_glass", true)
+                )
+            }
+            SwitchItem(
+                icon = Icons.Outlined.AutoAwesome,
+                title = "液态玻璃效果",
+                summary = "全局启用实时 GPU 折射、毛玻璃与浮光高光材质",
+                checked = enableLiquidGlass,
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) { checked ->
+                activity?.setLiquidGlassEnabled(checked)
+                enableLiquidGlass = checked
+            }
+            }
+        }
         }
     }
 
@@ -284,8 +331,8 @@ private fun TopBar(
             )
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
         ),
         navigationIcon = {
             IconButton(

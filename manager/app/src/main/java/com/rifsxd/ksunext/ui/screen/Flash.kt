@@ -1,5 +1,8 @@
 package com.rifsxd.ksunext.ui.screen
 
+import androidx.compose.ui.graphics.Color
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
+
 import android.app.Activity
 import android.content.Context
 import android.net.Uri
@@ -216,7 +219,10 @@ fun FlashScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
+            LiquidTopBarContainer {
+
             TopBar(
                 flashing,
                 onBack = dropUnlessResumed {
@@ -236,6 +242,7 @@ fun FlashScreen(
                 },
                 scrollBehavior = scrollBehavior
             )
+            }
         },
         floatingActionButton = {
             if (flashIt is FlashIt.FlashModules && (flashing == FlashingStatus.SUCCESS)) {
@@ -492,6 +499,7 @@ private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
         title = {
             Text(
                 stringResource(

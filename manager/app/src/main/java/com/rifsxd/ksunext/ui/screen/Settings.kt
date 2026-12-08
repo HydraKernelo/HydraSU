@@ -65,6 +65,14 @@ import com.rifsxd.ksunext.BuildConfig
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.*
+import com.rifsxd.ksunext.ui.liquid.LiquidButton
+import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
+import com.rifsxd.ksunext.ui.liquid.LiquidSwitch
+import com.rifsxd.ksunext.ui.liquid.LiquidTonalButton
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
+import com.rifsxd.ksunext.ui.liquid.LocalLiquidGlassEnabled
+import com.rifsxd.ksunext.ui.liquid.liquidBackdropSource
+import com.rifsxd.ksunext.ui.liquid.rememberLiquidBackdrop
 import com.rifsxd.ksunext.ui.util.*
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -113,6 +121,7 @@ fun SettingScreen(navigator: DestinationsNavigator) {
     val loadingDialog = rememberLoadingDialog()
 
     var isUnrooted by remember { mutableStateOf(!rootAvailable()) }
+    val bodyBackdrop = rememberLiquidBackdrop()
 
     LaunchedEffect(Unit) {
         isUnrooted = !rootAvailable()
@@ -155,15 +164,22 @@ fun SettingScreen(navigator: DestinationsNavigator) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
-            TopBar(scrollBehavior = scrollBehavior)
+            LiquidTopBarContainer(bodyBackdrop = bodyBackdrop) {
+                TopBar(scrollBehavior = scrollBehavior)
+            }
         },
         snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .liquidBackdropSource(bodyBackdrop)
+        ) {
         Column(
             modifier = Modifier
-                .padding(innerPadding)
                 .let { modifier ->
                     if (bottomBarScrollConnection != null) {
                         modifier
@@ -174,7 +190,7 @@ fun SettingScreen(navigator: DestinationsNavigator) {
                     }
                 }
                 .verticalScroll(rememberScrollState())
-                .padding(top = 16.dp)
+                .padding(top = innerPadding.calculateTopPadding() + 16.dp)
                 .padding(bottom = navBarPadding)
                 .padding(horizontal = 16.dp),
             verticalArrangement = Arrangement.spacedBy(16.dp)
@@ -210,6 +226,7 @@ fun SettingScreen(navigator: DestinationsNavigator) {
 
             Spacer(Modifier)
         }
+        }
     }
 }
 
@@ -233,11 +250,9 @@ private fun KernelFeaturesCard(
     val selinuxHideSupported = selinuxHideStatus == "supported"
     val avcSpoofSupported = avcSpoofStatus == "supported"
 
-    Card(
+    LiquidGlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(22.dp),
     ) {
         Column(
             modifier = Modifier.padding(vertical = 8.dp),
@@ -491,14 +506,13 @@ private fun KernelFeaturesCard(
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth()
                 )
-                Button(
+                LiquidButton(
                     onClick = {
                         val okw = writeCfg("uname_name", unameName)
                         Toast.makeText(stealthCtx,
                             if (okw) "已保存 · 重启后生效" else "写入失败（root shell 异常）",
                             Toast.LENGTH_LONG).show()
                     },
-                    shape = RoundedCornerShape(6.dp)
                 ) { Text("保存内核名") }
 
                 Spacer(modifier = Modifier.height(4.dp))
@@ -524,16 +538,15 @@ private fun KernelFeaturesCard(
                     modifier = Modifier.fillMaxWidth(),
                     horizontalArrangement = Arrangement.spacedBy(8.dp)
                 ) {
-                    Button(
+                    LiquidButton(
                         onClick = {
                             val full = "http://127.0.0.1:38214/" + hydraToken + "/"
                             val cb = stealthCtx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
                             cb.setPrimaryClip(android.content.ClipData.newPlainText("hydra_url", full))
                             Toast.makeText(stealthCtx, "完整地址已复制，粘贴到浏览器打开", Toast.LENGTH_LONG).show()
                         },
-                        shape = RoundedCornerShape(6.dp)
                     ) { Text("复制完整地址") }
-                    OutlinedButton(
+                    LiquidTonalButton(
                         onClick = {
                             try {
                                 val full = "http://127.0.0.1:38214/" + hydraToken + "/"
@@ -543,7 +556,6 @@ private fun KernelFeaturesCard(
                                 Toast.makeText(stealthCtx, "没有可用浏览器", Toast.LENGTH_SHORT).show()
                             }
                         },
-                        shape = RoundedCornerShape(6.dp)
                     ) { Text("在浏览器打开控制台") }
                 }
 
@@ -744,11 +756,9 @@ private fun SecurityCard(
     navigator: DestinationsNavigator,
     loadingDialog: LoadingDialogHandle
 ) {
-    Card(
+    LiquidGlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(22.dp),
     ) {
         Column(
             modifier = Modifier.padding(vertical = 8.dp),
@@ -842,11 +852,9 @@ private fun AppSettingsCard(
     context: android.content.Context,
     isUnrooted: Boolean
 ) {
-    Card(
+    LiquidGlassCard(
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceContainer),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+        shape = RoundedCornerShape(22.dp),
     ) {
         Column(
             modifier = Modifier.padding(vertical = 8.dp),
@@ -959,16 +967,9 @@ private fun AppSettingsCard(
                         }
                     },
                     trailingContent = {
-                        Switch(
+                        LiquidSwitch(
                             checked = requireBiometric,
                             onCheckedChange = null,
-                            colors = SwitchDefaults.colors(
-                                checkedThumbColor = MaterialTheme.colorScheme.onPrimary,
-                                checkedTrackColor = MaterialTheme.colorScheme.primary,
-                                uncheckedThumbColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                uncheckedTrackColor = MaterialTheme.colorScheme.surfaceContainerHighest,
-                                uncheckedBorderColor = MaterialTheme.colorScheme.outline
-                            )
                         )
                     }
                 )
@@ -1072,8 +1073,14 @@ private fun ExportLogBottomSheet(
     onSave: () -> Unit,
     onShare: () -> Unit
 ) {
+    val glassEnabled = LocalLiquidGlassEnabled.current
     ModalBottomSheet(
         onDismissRequest = onDismiss,
+        containerColor = if (glassEnabled) {
+            MaterialTheme.colorScheme.surfaceContainerHigh.copy(alpha = 0.90f)
+        } else {
+            BottomSheetDefaults.ContainerColor
+        },
         content = {
             Row(
                 modifier = Modifier
@@ -1252,8 +1259,8 @@ private fun TopBar(
             )
         },
         colors = TopAppBarDefaults.topAppBarColors(
-            containerColor = MaterialTheme.colorScheme.background,
-            scrolledContainerColor = MaterialTheme.colorScheme.surfaceContainerLow
+            containerColor = Color.Transparent,
+            scrolledContainerColor = Color.Transparent
         ),
         windowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal),
         scrollBehavior = scrollBehavior

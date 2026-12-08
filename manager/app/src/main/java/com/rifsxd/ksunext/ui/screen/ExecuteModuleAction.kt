@@ -1,5 +1,8 @@
 package com.rifsxd.ksunext.ui.screen
 
+import androidx.compose.ui.graphics.Color
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
+
 import android.content.Context
 import android.os.Environment
 import androidx.activity.compose.BackHandler
@@ -93,7 +96,10 @@ fun ExecuteModuleActionScreen(navigator: DestinationsNavigator, moduleId: String
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
+            LiquidTopBarContainer {
+
             TopBar(
                 isActionRunning = isActionRunning,
                 onBack = dropUnlessResumed {
@@ -114,6 +120,7 @@ fun ExecuteModuleActionScreen(navigator: DestinationsNavigator, moduleId: String
                     }
                 }
             )
+            }
         },
         floatingActionButton = {
             if (!isActionRunning) {
@@ -156,6 +163,7 @@ fun ExecuteModuleActionScreen(navigator: DestinationsNavigator, moduleId: String
 @Composable
 private fun TopBar(isActionRunning: Boolean, onBack: () -> Unit = {}, onSave: () -> Unit = {}) {
     TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
         title = { Text(
                 text = stringResource(R.string.action),
                 style = MaterialTheme.typography.titleLarge,

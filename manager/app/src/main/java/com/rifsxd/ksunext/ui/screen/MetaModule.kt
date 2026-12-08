@@ -1,5 +1,9 @@
 package com.rifsxd.ksunext.ui.screen
 
+import androidx.compose.foundation.shape.RoundedCornerShape
+import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
+import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
+
 import android.content.Context
 import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -219,11 +223,15 @@ fun MetaModuleScreen(navigator: DestinationsNavigator) {
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         topBar = {
+            LiquidTopBarContainer {
+
             TopBar(
                 onBack = dropUnlessResumed { navigator.popBackStack() },
                 scrollBehavior = scrollBehavior
             )
+            }
         },
         snackbarHost = { SnackbarHost(snackBarHost, modifier = Modifier.padding(bottom = navBarPadding)) },
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
@@ -361,10 +369,10 @@ private fun MetaModuleCard(
     onDownload: (MetaModule) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Card(
-        modifier = modifier
-            .fillMaxWidth()
-            .clickable { onCardClick() }
+    LiquidGlassCard(
+        shape = RoundedCornerShape(22.dp),
+        onClick = onCardClick,
+        modifier = modifier.fillMaxWidth()
     ) {
         Box(modifier = Modifier.fillMaxWidth()) {
             val context = LocalContext.current
@@ -592,6 +600,7 @@ private fun TopBar(
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
     TopAppBar(
+        colors = TopAppBarDefaults.topAppBarColors(containerColor = Color.Transparent, scrolledContainerColor = Color.Transparent),
         title = {
             Text(
                 text = stringResource(R.string.meta_module_screen),

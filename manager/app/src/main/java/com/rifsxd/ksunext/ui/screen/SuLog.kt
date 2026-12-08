@@ -1,5 +1,7 @@
 package com.rifsxd.ksunext.ui.screen.sulog
 
+import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
+
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.LinearOutSlowInEasing
 import androidx.compose.foundation.background
@@ -117,6 +119,7 @@ fun SuLogScreen(
     }
 
     Scaffold(
+        containerColor = Color.Transparent,
         modifier = Modifier.nestedScroll(scrollBehavior.nestedScrollConnection),
         topBar = {
             SearchAppBar(
@@ -292,11 +295,10 @@ private fun LazyListScope.sulogEntriesSection(
 
         else -> {
             itemsIndexed(entries, key = { index, entry -> "$index-${entry.key}" }) { index, entry ->
-                Card(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .clip(MaterialTheme.shapes.medium)
-                        .clickable { onEntryClick(entry) },
+                LiquidGlassCard(
+                    shape = RoundedCornerShape(20.dp),
+                    onClick = { onEntryClick(entry) },
+                    modifier = Modifier.fillMaxWidth(),
                 ) {
                     ListItem(
                         modifier = Modifier.fillMaxWidth(),
@@ -435,9 +437,10 @@ private fun WarningCard(
     text: String,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Card(
+    LiquidGlassCard(
+        shape = RoundedCornerShape(20.dp),
+        tintColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.72f),
         modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
-        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.errorContainer)
     ) {
         Row(
             modifier = Modifier
