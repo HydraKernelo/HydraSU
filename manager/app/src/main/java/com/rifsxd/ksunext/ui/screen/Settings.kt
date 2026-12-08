@@ -122,6 +122,10 @@ fun SettingScreen(navigator: DestinationsNavigator) {
 
     var isUnrooted by remember { mutableStateOf(!rootAvailable()) }
     val bodyBackdrop = rememberLiquidBackdrop()
+    var stealthRefreshTick by remember { mutableIntStateOf(0) }
+    var showStealthDiagnostics by remember { mutableStateOf(false) }
+    var showUltWizard by remember { mutableStateOf(false) }
+    var showSelinuxPrompt by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         isUnrooted = !rootAvailable()
@@ -196,6 +200,12 @@ fun SettingScreen(navigator: DestinationsNavigator) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (ksuVersion != null) {
+                HydraStealthHealthCard(
+                    refreshTick = stealthRefreshTick,
+                    onRefresh = { stealthRefreshTick++ },
+                    onOpenDiagnostics = { showStealthDiagnostics = true },
+                    onOpenWizard = { showUltWizard = true }
+                )
                 KernelFeaturesCard(
                     suCompatStatus = suCompatStatus,
                     kernelUmountStatus = kernelUmountStatus,
@@ -205,6 +215,10 @@ fun SettingScreen(navigator: DestinationsNavigator) {
                     adbRootStatus = adbRootStatus,
                     selinuxHideStatus = selinuxHideStatus,
                     avcSpoofStatus = avcSpoofStatus,
+                    stealthRefreshTick = stealthRefreshTick,
+                    onStealthStateChanged = { stealthRefreshTick++ },
+                    onOpenUltWizard = { showUltWizard = true },
+                    onPromptSelinuxFix = { showSelinuxPrompt = true },
                     scope = scope
                 )
                 SecurityCard(
@@ -228,6 +242,29 @@ fun SettingScreen(navigator: DestinationsNavigator) {
         }
         }
     }
+
+    if (showStealthDiagnostics) {
+        HydraStealthDiagnosticsDialog(
+            refreshTick = stealthRefreshTick,
+            onRefresh = { stealthRefreshTick++ },
+            onDismiss = { showStealthDiagnostics = false }
+        )
+    }
+
+    if (showUltWizard) {
+        HydraUltimateStealthWizardDialog(
+            refreshTick = stealthRefreshTick,
+            onStateChanged = { stealthRefreshTick++ },
+            onDismiss = { showUltWizard = false }
+        )
+    }
+
+    if (showSelinuxPrompt) {
+        HydraSelinuxFixPromptDialog(
+            onInstalled = { stealthRefreshTick++ },
+            onDismiss = { showSelinuxPrompt = false }
+        )
+    }
 }
 
 @Composable
@@ -240,6 +277,10 @@ private fun KernelFeaturesCard(
     adbRootStatus: String,
     selinuxHideStatus: String,
     avcSpoofStatus: String,
+    stealthRefreshTick: Int,
+    onStealthStateChanged: () -> Unit,
+    onOpenUltWizard: () -> Unit,
+    onPromptSelinuxFix: () -> Unit,
     scope: kotlinx.coroutines.CoroutineScope
 ) {
     val context = LocalContext.current
@@ -293,79 +334,32 @@ private fun KernelFeaturesCard(
                     parasiteCtx.stopService(Intent(parasiteCtx, com.rifsxd.ksunext.ParasiteService::class.java))
                     Toast.makeText(parasiteCtx, "寄生工作台已停止", Toast.LENGTH_SHORT).show()
                 }
+                onStealthStateChanged()
             }
 
             // ---- 极致隐藏（无管理器模式）----
             val ultPrefs = remember { parasiteCtx.getSharedPreferences("ultstealth", Context.MODE_PRIVATE) }
             var ultOn by rememberSaveable { mutableStateOf(ultPrefs.getBoolean("enabled", false)) }
-            var ultBusy by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(stealthRefreshTick) {
+                parasiteEnabled = parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE)
+                    .getBoolean("enabled", true)
+                ultOn = ultPrefs.getBoolean("enabled", false)
+            }
             SwitchItem(
                 icon = Icons.Outlined.Security,
                 title = "极致隐藏 · 无管理器模式",
-                summary = "自动刷入双内置模块 · 删除管理器后浏览器管理 root · 与寄生工作台互斥",
+                summary = "向导式停用寄生并刷入双模块 · 删除管理器后浏览器管理 root",
                 checked = ultOn,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
-                if (ultBusy) {
-                    Toast.makeText(parasiteCtx, "正在刷入模块，请稍候…", Toast.LENGTH_SHORT).show()
-                    return@SwitchItem
-                }
                 if (it) {
-                    if (parasiteEnabled) {
-                        Toast.makeText(parasiteCtx, "「寄生工作台」开启中，二者不可同时使用；请先关闭寄生工作台", Toast.LENGTH_LONG).show()
-                        return@SwitchItem
-                    }
-                    android.app.AlertDialog.Builder(parasiteCtx)
-                        .setTitle("极致隐藏 · 无管理器模式")
-                        .setMessage("开启后 HydraSU 将从桌面消失，root 管理全部在浏览器完成。\n\n" +
-                                "将自动刷入两个内置模块：\n" +
-                                "1. AutoStart —— 开机自检，静默接管本地服务\n" +
-                                "2. 独立控制台 —— 无管理器全功能控制台（root 授权 / 模块 / 日志 / 终端）\n\n" +
-                                "使用流程：\n" +
-                                "1. 确认刷入并重启\n" +
-                                "2. 重启后回到本页，记下「控制台访问密钥」并复制完整地址保存（Token 务必记住）\n" +
-                                "3. 卸载 HydraSU 管理器\n" +
-                                "4. 任意浏览器访问 http://127.0.0.1:38214/ ，输入 Token 即可管理 root\n\n" +
-                                "注意：与「寄生工作台」互斥，不可同时开启；关闭本开关不会卸载已刷入的模块。")
-                        .setPositiveButton("确认刷入") { _, _ ->
-                            ultBusy = true
-                            Thread {
-                                var ok1 = false
-                                var ok2 = false
-                                try {
-                                    val jobs = listOf(
-                                        "modules/HydraSU_AutoStart_v2.4.zip" to "ult_autostart.zip",
-                                        "modules/HydraSU_Standalone_Console_v3.2.zip" to "ult_console.zip")
-                                    for ((asset, name) in jobs) {
-                                        val f = java.io.File(parasiteCtx.cacheDir, name)
-                                        parasiteCtx.assets.open(asset).use { input ->
-                                            java.io.FileOutputStream(f).use { output -> input.copyTo(output) }
-                                        }
-                                        val r = Shell.cmd("/data/adb/ksu/bin/ksud module install '" + f.absolutePath + "'").exec()
-                                        f.delete()
-                                        if (name == "ult_autostart.zip") ok1 = r.code == 0 else ok2 = r.code == 0
-                                    }
-                                } catch (_: Throwable) {
-                                }
-                                android.os.Handler(parasiteCtx.mainLooper).post {
-                                    ultBusy = false
-                                    if (ok1 && ok2) {
-                                        ultPrefs.edit().putBoolean("enabled", true).apply()
-                                        ultOn = true
-                                        Toast.makeText(parasiteCtx, "双模块已刷入 · 重启生效；重启后回本页复制控制台 Token，之后即可卸载管理器", Toast.LENGTH_LONG).show()
-                                    } else {
-                                        Toast.makeText(parasiteCtx, "刷入失败（AutoStart=" + ok1 + " / Console=" + ok2 + "），请检查 root 权限", Toast.LENGTH_LONG).show()
-                                    }
-                                }
-                            }.start()
-                        }
-                        .setNegativeButton("取消", null)
-                        .show()
+                    onOpenUltWizard()
                 } else {
                     ultPrefs.edit().putBoolean("enabled", false).apply()
                     ultOn = false
                     Toast.makeText(parasiteCtx, "极致隐藏已关闭（已刷入的模块可在模块页手动卸载）", Toast.LENGTH_LONG).show()
+                    onStealthStateChanged()
                 }
             }
 
@@ -401,6 +395,7 @@ private fun KernelFeaturesCard(
                 disguiseOn = it
                 applyStealth(it, iconHidden)
                 Toast.makeText(stealthCtx, if (it) "已伪装为「系统更新」" else "已恢复 HydraSU 外观", Toast.LENGTH_SHORT).show()
+                onStealthStateChanged()
             }
 
             SwitchItem(
@@ -415,6 +410,7 @@ private fun KernelFeaturesCard(
                 iconHidden = it
                 applyStealth(disguiseOn, it)
                 Toast.makeText(stealthCtx, if (it) "桌面图标已隐藏" else "桌面图标已恢复", Toast.LENGTH_SHORT).show()
+                onStealthStateChanged()
             }
 
             // ---- 隐藏内核名字 ----
@@ -449,45 +445,20 @@ private fun KernelFeaturesCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
-                val okw = writeCfg("uname_hide", if (it) "1" else "0")
-                unameHide = it
-                Toast.makeText(stealthCtx,
-                    if (okw) "已保存 · 重启后生效" else "写入 /data/adb/hydra 失败（root shell 异常）",
-                    Toast.LENGTH_LONG).show()
-                // 首次开启：提示并自动安装 SELinux 修复模块（放行内核读取配置）
-                if (it && okw) {
-                    val sp = stealthCtx.getSharedPreferences("hydra", Context.MODE_PRIVATE)
-                    if (!sp.getBoolean("selfix_done", false)) {
-                        sp.edit().putBoolean("selfix_done", true).apply()
-                        val zipB64 = "UEsDBBQAAAAIAMMUQV2jNFxctgAAANUAAAAMAAAAY3VzdG9taXplLnNoC/b2DAj1i/IMsDXgKs2MLyjKzCtRUNJV8KhMKUoMDlUIdvXJzCutUHDLrFBCUfBkx66nba3PFux4On/+syn7XizsUdBPSSxJ1E9MSdLPAOlWeLF+99P+ac/mNr+cOQFV88v23qcT1j+d0Pd8ykaF7OLSFIUX7auedq14umvK8ykrFIpTC/JzMpMrFV4sb3naMRNV77PpC17OaXjauu3J7mnPJvc+2Tvn/Z4eqIG9m5/2r1fiAgBQSwMEFAAAAAgAwxRBXRNwqdqeAAAAzQAAAAsAAABtb2R1bGUucHJvcDXOOw6CUBCF4Z5VTKkNyAIoiNGYaEesycAMMuF6h9wHj90rGMuTLyf5hYp+JYc+1p6N2LjUnSyJxTcXtw2qJ1SXxwZw/cLEzovaYsrT03+clbjIE4yhV/d73dlZNpoQ+9bJGLZLaYzOMOwCpG8UC0HBMRJkhAEzpCbba6BV28kLDnELgV6IYcbQ9uyOKZTjaIQJmhUGHwkwQKMa0uQDUEsDBBQAAAAIAMMUQV1Lhb3oTgAAAKoAAAANAAAAc2Vwb2xpY3kucnVsZY3LwQmAQAwEwL9VbB8Wc6wm6mG4kxjwIfYuCCIIgp/5Dc3qhlm9qIHSJWEwDdkUkh07Rg1GOFal9xPqogWuFBxtw+988ey/zcqcXvVeJ1BLAwQUAAAACADDFEFdrpBMTWwBAAC1AQAAKQAAAE1FVEEtSU5GL2NvbS9nb29nbGUvYW5kcm9pZC91cGRhdGUtYmluYXJ5TVBdSwJBFH2fX3EzQQh0+nguCFKQPqF66SVWZ3QXd3eWnd2yLwhqtSCyQIugIFHBlzaCHsKsHxPNrj35F1pdieDCvefewzmHOz6G+R63qIYzio65jMZhObkxH0+vpHCWaTjPWF6lWNKJyRSCbYNIFo0HXMncg6/jalDgPZZFuQSL1NSpur6Jl6W8wgvgtevi4Va4572GI+7awmmJSiPQF+6FV3v9OX7vfV771RffrftXpQGh5Pgf7h/fu2wFp373TLgnved3UbmBrM0tpin7NMHlfve8373wnpqiefr91hHOvejU0OrmRmphNjqNttJrqfRScjY6gzRm6xbgILgE03OY0B2s26qKbH1fMSDOIBIdsSMQ0xixVZowTGbEIPbfMICcmjtKdgQkYuGJoO9mcsNe0Ic4TkIrLJEMDtX4dvg2XCwWuL0tU9Wg5v8ocHgIBwiAZuUgzRiEyXKSolISGeyLigVT6AgNh0n0C1BLAwQUAAAACADDFEFdewtuYgoAAAAIAAAAKgAAAE1FVEEtSU5GL2NvbS9nb29nbGUvYW5kcm9pZC91cGRhdGVyLXNjcmlwdFP2dXT3DPbmAgBQSwECFAAUAAAACADDFEFdozRcXLYAAADVAAAADAAAAAAAAAAAAAAAtoEAAAAAY3VzdG9taXplLnNoUEsBAhQAFAAAAAgAwxRBXRNwqdqeAAAAzQAAAAsAAAAAAAAAAAAAALaB4AAAAG1vZHVsZS5wcm9wUEsBAhQAFAAAAAgAwxRBXUuFvehOAAAAqgAAAA0AAAAAAAAAAAAAALaBpwEAAHNlcG9saWN5LnJ1bGVQSwECFAAUAAAACADDFEFdrpBMTWwBAAC1AQAAKQAAAAAAAAAAAAAAtoEgAgAATUVUQS1JTkYvY29tL2dvb2dsZS9hbmRyb2lkL3VwZGF0ZS1iaW5hcnlQSwECFAAUAAAACADDFEFdewtuYgoAAAAIAAAAKgAAAAAAAAAAAAAAtoHTAwAATUVUQS1JTkYvY29tL2dvb2dsZS9hbmRyb2lkL3VwZGF0ZXItc2NyaXB0UEsFBgAAAAAFAAUAXQEAACUEAAAAAA=="
-                        android.app.AlertDialog.Builder(stealthCtx)
-                            .setTitle("安装 SELinux 修复模块")
-                            .setMessage("内核隐藏需要读取配置文件，系统默认拦截内核读取。将自动安装 HydraSU SELinux Fix 模块放行（约 2KB，重启后生效）。")
-                            .setPositiveButton("自动安装") { _, _ ->
-                                Thread {
-                                    try {
-                                        val f = java.io.File(stealthCtx.cacheDir, "selfix.zip")
-                                        java.io.FileOutputStream(f).write(
-                                            android.util.Base64.decode(zipB64, android.util.Base64.DEFAULT))
-                                        val r = Shell.cmd(
-                                            "/data/adb/ksu/bin/ksud module install '${f.absolutePath}'").exec()
-                                        f.delete()
-                                        android.os.Handler(stealthCtx.mainLooper).post {
-                                            Toast.makeText(stealthCtx,
-                                                if (r.code == 0) "SELinux Fix 已安装 · 重启后生效"
-                                                else "安装失败（code ${r.code}）",
-                                                Toast.LENGTH_LONG).show()
-                                        }
-                                    } catch (e: Throwable) {
-                                        android.os.Handler(stealthCtx.mainLooper).post {
-                                            Toast.makeText(stealthCtx, "安装异常: ${e.message}",
-                                                Toast.LENGTH_LONG).show()
-                                        }
-                                    }
-                                }.start()
-                            }
-                            .setNegativeButton("暂不", null)
-                            .show()
+                scope.launch(Dispatchers.IO) {
+                    val okw = writeCfg("uname_hide", if (it) "1" else "0")
+                    val needsSelinuxFix = it && okw && !isSelinuxFixPresent()
+                    withContext(Dispatchers.Main) {
+                        unameHide = it
+                        Toast.makeText(
+                            stealthCtx,
+                            if (okw) "已保存 · 重启后生效" else "写入 /data/adb/hydra 失败（root shell 异常）",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        onStealthStateChanged()
+                        if (needsSelinuxFix) {
+                            onPromptSelinuxFix()
+                        }
                     }
                 }
             }
@@ -508,10 +479,17 @@ private fun KernelFeaturesCard(
                 )
                 LiquidButton(
                     onClick = {
-                        val okw = writeCfg("uname_name", unameName)
-                        Toast.makeText(stealthCtx,
-                            if (okw) "已保存 · 重启后生效" else "写入失败（root shell 异常）",
-                            Toast.LENGTH_LONG).show()
+                        scope.launch(Dispatchers.IO) {
+                            val okw = writeCfg("uname_name", unameName)
+                            withContext(Dispatchers.Main) {
+                                Toast.makeText(
+                                    stealthCtx,
+                                    if (okw) "已保存 · 重启后生效" else "写入失败（root shell 异常）",
+                                    Toast.LENGTH_LONG
+                                ).show()
+                                onStealthStateChanged()
+                            }
+                        }
                     },
                 ) { Text("保存内核名") }
 
@@ -519,7 +497,7 @@ private fun KernelFeaturesCard(
 
                 // ---- 寄生控制台 Token ----
                 var hydraToken by rememberSaveable { mutableStateOf("") }
-                LaunchedEffect(Unit) {
+                LaunchedEffect(stealthRefreshTick) {
                     withContext(Dispatchers.IO) {
                         hydraToken = Shell.cmd("cat /data/adb/hydra/token 2>/dev/null")
                             .exec().out.joinToString("").trim()
