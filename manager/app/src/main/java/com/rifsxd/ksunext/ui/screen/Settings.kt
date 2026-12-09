@@ -126,6 +126,9 @@ fun SettingScreen(navigator: DestinationsNavigator) {
     var showStealthDiagnostics by remember { mutableStateOf(false) }
     var showUltWizard by remember { mutableStateOf(false) }
     var showSelinuxPrompt by remember { mutableStateOf(false) }
+    var showQuietDialog by remember { mutableStateOf(false) }
+    var showAuditDialog by remember { mutableStateOf(false) }
+    var showDisguiseDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         isUnrooted = !rootAvailable()
@@ -204,7 +207,9 @@ fun SettingScreen(navigator: DestinationsNavigator) {
                     refreshTick = stealthRefreshTick,
                     onRefresh = { stealthRefreshTick++ },
                     onOpenDiagnostics = { showStealthDiagnostics = true },
-                    onOpenWizard = { showUltWizard = true }
+                    onOpenWizard = { showUltWizard = true },
+                    onOpenQuietMode = { showQuietDialog = true },
+                    onOpenAudit = { showAuditDialog = true }
                 )
                 KernelFeaturesCard(
                     suCompatStatus = suCompatStatus,
@@ -219,6 +224,7 @@ fun SettingScreen(navigator: DestinationsNavigator) {
                     onStealthStateChanged = { stealthRefreshTick++ },
                     onOpenUltWizard = { showUltWizard = true },
                     onPromptSelinuxFix = { showSelinuxPrompt = true },
+                    onOpenDisguisePicker = { showDisguiseDialog = true },
                     scope = scope
                 )
                 SecurityCard(
@@ -265,6 +271,34 @@ fun SettingScreen(navigator: DestinationsNavigator) {
             onDismiss = { showSelinuxPrompt = false }
         )
     }
+
+    if (showQuietDialog) {
+        HydraQuietModeDialog(
+            refreshTick = stealthRefreshTick,
+            onStateChanged = { stealthRefreshTick++ },
+            onDismiss = { showQuietDialog = false }
+        )
+    }
+
+    if (showAuditDialog) {
+        HydraAuditLogDialog(
+            onStateChanged = { stealthRefreshTick++ },
+            onDismiss = { showAuditDialog = false }
+        )
+    }
+
+    if (showDisguiseDialog) {
+        val currentDisguiseMode = remember(stealthRefreshTick) { getDisguiseMode(context) }
+        val currentIconHidden = remember(stealthRefreshTick) {
+            context.getSharedPreferences("stealth", Context.MODE_PRIVATE).getBoolean("noicon", false)
+        }
+        HydraDisguisePickerDialog(
+            currentMode = currentDisguiseMode,
+            iconHidden = currentIconHidden,
+            onApplied = { stealthRefreshTick++ },
+            onDismiss = { showDisguiseDialog = false }
+        )
+    }
 }
 
 @Composable
@@ -281,6 +315,7 @@ private fun KernelFeaturesCard(
     onStealthStateChanged: () -> Unit,
     onOpenUltWizard: () -> Unit,
     onPromptSelinuxFix: () -> Unit,
+    onOpenDisguisePicker: () -> Unit,
     scope: kotlinx.coroutines.CoroutineScope
 ) {
     val context = LocalContext.current
@@ -368,37 +403,39 @@ private fun KernelFeaturesCard(
             // ---- 隐匿模式 ----
             val stealthCtx = androidx.compose.ui.platform.LocalContext.current
             val stealthPrefs = remember { stealthCtx.getSharedPreferences("stealth", Context.MODE_PRIVATE) }
-            var disguiseOn by rememberSaveable { mutableStateOf(stealthPrefs.getBoolean("disguise", false)) }
+            var disguiseMode by rememberSaveable { mutableIntStateOf(getDisguiseMode(stealthCtx)) }
             var iconHidden by rememberSaveable { mutableStateOf(stealthPrefs.getBoolean("noicon", false)) }
 
-            fun setAlias(name: String, enabled: Boolean) {
-                val cn = android.content.ComponentName(stealthCtx.packageName, name)
-                stealthCtx.packageManager.setComponentEnabledSetting(
-                    cn,
-                    if (enabled) android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_ENABLED
-                    else android.content.pm.PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
-                    android.content.pm.PackageManager.DONT_KILL_APP
-                )
-            }
-            fun applyStealth(disguise: Boolean, noIcon: Boolean) {
-                setAlias("com.rifsxd.ksunext.ui.LauncherDefault", !noIcon && !disguise)
-                setAlias("com.rifsxd.ksunext.ui.LauncherStealth", !noIcon && disguise)
+            LaunchedEffect(stealthRefreshTick) {
+                disguiseMode = getDisguiseMode(stealthCtx)
+                iconHidden = stealthPrefs.getBoolean("noicon", false)
+                onSulogEnabledChange(getFeaturePersistValue("sulog") == 1L)
             }
 
-            SwitchItem(
-                icon = Icons.Outlined.Build,
-                title = "隐匿伪装 · 系统更新外观",
-                summary = "桌面图标与名称变为「系统更新」，关闭即恢复 HydraSU",
-                checked = disguiseOn,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            ) {
-                stealthPrefs.edit().putBoolean("disguise", it).apply()
-                disguiseOn = it
-                applyStealth(it, iconHidden)
-                Toast.makeText(stealthCtx, if (it) "已伪装为「系统更新」" else "已恢复 HydraSU 外观", Toast.LENGTH_SHORT).show()
-                onStealthStateChanged()
-            }
+            val disguiseLabel = HYDRA_DISGUISE_OPTIONS.firstOrNull { it.mode == disguiseMode }?.label ?: "HydraSU 原版"
+            ListItem(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clickable { onOpenDisguisePicker() },
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                leadingContent = {
+                    Icon(
+                        imageVector = Icons.Outlined.Build,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                },
+                headlineContent = {
+                    Text(
+                        text = "隐匿伪装 · 多套系统外观",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                },
+                supportingContent = {
+                    Text("当前: $disguiseLabel · 点击切换系统更新/系统服务/设备维护等外观")
+                },
+            )
 
             SwitchItem(
                 icon = Icons.Outlined.VisibilityOff,
@@ -408,9 +445,8 @@ private fun KernelFeaturesCard(
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
-                stealthPrefs.edit().putBoolean("noicon", it).apply()
                 iconHidden = it
-                applyStealth(disguiseOn, it)
+                applyLauncherAppearance(stealthCtx, disguiseMode, it)
                 Toast.makeText(stealthCtx, if (it) "桌面图标已隐藏" else "桌面图标已恢复", Toast.LENGTH_SHORT).show()
                 onStealthStateChanged()
             }
@@ -568,6 +604,9 @@ private fun KernelFeaturesCard(
 
             var isSuEnabled by rememberSaveable {
                 mutableStateOf(Natives.isSuEnabled())
+            }
+            LaunchedEffect(stealthRefreshTick) {
+                isSuEnabled = Natives.isSuEnabled()
             }
             SwitchItem(
                 icon = Icons.Outlined.RemoveModerator,

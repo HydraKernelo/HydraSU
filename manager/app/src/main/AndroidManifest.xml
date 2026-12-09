@@ -59,6 +59,34 @@
             </intent-filter>
         </activity-alias>
 
+        <!-- 桌面入口 C：隐匿伪装（系统服务 · 齿轮图标） -->
+        <activity-alias
+            android:name=".ui.LauncherService"
+            android:targetActivity=".ui.MainActivity"
+            android:label="系统服务"
+            android:icon="@mipmap/ic_gear"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
+        <!-- 桌面入口 D：隐匿伪装（设备维护 · 齿轮图标） -->
+        <activity-alias
+            android:name=".ui.LauncherMaintenance"
+            android:targetActivity=".ui.MainActivity"
+            android:label="设备维护"
+            android:icon="@mipmap/ic_gear"
+            android:enabled="false"
+            android:exported="true">
+            <intent-filter>
+                <action android:name="android.intent.action.MAIN" />
+                <category android:name="android.intent.category.LAUNCHER" />
+            </intent-filter>
+        </activity-alias>
+
         
         <!-- Single entry point for opening zip files: the zip kind (module or
              AnyKernel3) is auto-detected in MainActivity -->

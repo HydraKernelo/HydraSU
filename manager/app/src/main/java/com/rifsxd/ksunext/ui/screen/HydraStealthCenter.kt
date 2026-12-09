@@ -2,14 +2,17 @@ package com.rifsxd.ksunext.ui.screen
 
 import android.content.ClipData
 import android.content.ClipboardManager
+import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.Settings
 import android.system.Os
 import android.util.Base64
 import android.widget.Toast
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
@@ -22,22 +25,32 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.BugReport
 import androidx.compose.material.icons.outlined.Build
 import androidx.compose.material.icons.outlined.CheckCircle
 import androidx.compose.material.icons.outlined.Delete
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material.icons.outlined.Info
 import androidx.compose.material.icons.outlined.Language
+import androidx.compose.material.icons.outlined.Lock
 import androidx.compose.material.icons.outlined.Memory
+import androidx.compose.material.icons.outlined.Policy
 import androidx.compose.material.icons.outlined.PowerSettingsNew
+import androidx.compose.material.icons.outlined.RadioButtonChecked
+import androidx.compose.material.icons.outlined.RadioButtonUnchecked
+import androidx.compose.material.icons.outlined.RemoveModerator
+import androidx.compose.material.icons.outlined.Restore
 import androidx.compose.material.icons.outlined.Security
 import androidx.compose.material.icons.outlined.SettingsSuggest
 import androidx.compose.material.icons.outlined.Shield
+import androidx.compose.material.icons.outlined.Terminal
 import androidx.compose.material.icons.outlined.Update
 import androidx.compose.material.icons.outlined.Verified
 import androidx.compose.material.icons.outlined.VisibilityOff
+import androidx.compose.material3.Checkbox
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
@@ -46,6 +59,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -59,12 +73,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
+import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.ParasiteService
 import com.rifsxd.ksunext.ui.liquid.LiquidButton
 import com.rifsxd.ksunext.ui.liquid.LiquidDialogSurface
 import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
 import com.rifsxd.ksunext.ui.liquid.LiquidTonalButton
+import com.rifsxd.ksunext.ui.util.execKsud
+import com.rifsxd.ksunext.ui.util.getFeaturePersistValue
+import com.rifsxd.ksunext.ui.util.getFeatureStatus
 import com.rifsxd.ksunext.ui.util.reboot
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
@@ -124,6 +143,40 @@ internal enum class HydraPortStatus {
     OFFLINE,
 }
 
+internal data class DisguiseOption(
+    val mode: Int,
+    val label: String,
+    val summary: String,
+    val aliasName: String,
+)
+
+internal val HYDRA_DISGUISE_OPTIONS = listOf(
+    DisguiseOption(0, "HydraSU 原版", "默认蛇形图标与名称", "com.rifsxd.ksunext.ui.LauncherDefault"),
+    DisguiseOption(1, "系统更新", "伪装为「系统更新」与齿轮图标", "com.rifsxd.ksunext.ui.LauncherStealth"),
+    DisguiseOption(2, "系统服务", "伪装为「系统服务」与齿轮图标", "com.rifsxd.ksunext.ui.LauncherService"),
+    DisguiseOption(3, "设备维护", "伪装为「设备维护」与齿轮图标", "com.rifsxd.ksunext.ui.LauncherMaintenance"),
+)
+
+internal data class HydraEnvAudit(
+    val tmpSuspiciousFiles: List<String> = emptyList(),
+    val tmpPermMode: String = "",
+    val adbEnabled: Boolean = false,
+    val selinuxEnforcing: Boolean = true,
+    val magiskLogResidues: List<String> = emptyList(),
+    val trickyStoreActive: Boolean = false,
+    val trickyKeyboxPresent: Boolean = false,
+    val zygiskActiveName: String = "",
+) {
+    val envIssueCount: Int
+        get() {
+            var count = 0
+            if (tmpSuspiciousFiles.isNotEmpty() || magiskLogResidues.isNotEmpty()) count++
+            if (adbEnabled) count++
+            if (!selinuxEnforcing) count++
+            return count
+        }
+}
+
 internal data class HydraStealthSnapshot(
     val selinuxFix: HydraModuleState,
     val autoStart: HydraModuleState,
@@ -138,6 +191,8 @@ internal data class HydraStealthSnapshot(
     val ultStealthPrefOn: Boolean,
     val disguiseOn: Boolean,
     val iconHidden: Boolean,
+    val envAudit: HydraEnvAudit = HydraEnvAudit(),
+    val quietModeActive: Boolean = false,
 ) {
     val hasPendingReboot: Boolean
         get() = listOf(selinuxFix, autoStart, standaloneConsole).any {
@@ -168,6 +223,7 @@ internal data class HydraStealthSnapshot(
             if (parasitePrefOn && portStatus == HydraPortStatus.OFFLINE) count++
             if (updatableModulesCount > 0) count++
             if (hasPendingReboot) count++
+            count += envAudit.envIssueCount
             return count
         }
 }
@@ -283,11 +339,184 @@ internal fun writeHydraUltMode(enabled: Boolean) {
     Shell.cmd("mkdir -p /data/adb/hydra && echo '$v' > /data/adb/hydra/ult_mode && chmod 600 /data/adb/hydra/ult_mode").exec()
 }
 
+internal fun getDisguiseMode(context: Context): Int {
+    val prefs = context.getSharedPreferences("stealth", Context.MODE_PRIVATE)
+    if (prefs.contains("disguise_mode")) {
+        return prefs.getInt("disguise_mode", 0).coerceIn(0, HYDRA_DISGUISE_OPTIONS.lastIndex)
+    }
+    return if (prefs.getBoolean("disguise", false)) 1 else 0
+}
+
+internal fun applyLauncherAppearance(context: Context, mode: Int, noIcon: Boolean) {
+    val safeMode = mode.coerceIn(0, HYDRA_DISGUISE_OPTIONS.lastIndex)
+    val pm = context.packageManager
+    HYDRA_DISGUISE_OPTIONS.forEach { option ->
+        val enableThis = !noIcon && option.mode == safeMode
+        val cn = ComponentName(context.packageName, option.aliasName)
+        runCatching {
+            pm.setComponentEnabledSetting(
+                cn,
+                if (enableThis) PackageManager.COMPONENT_ENABLED_STATE_ENABLED
+                else PackageManager.COMPONENT_ENABLED_STATE_DISABLED,
+                PackageManager.DONT_KILL_APP,
+            )
+        }
+    }
+    context.getSharedPreferences("stealth", Context.MODE_PRIVATE).edit()
+        .putInt("disguise_mode", safeMode)
+        .putBoolean("disguise", safeMode != 0)
+        .putBoolean("noicon", noIcon)
+        .apply()
+}
+
+private fun collectEnvAudit(): HydraEnvAudit {
+    val tmpCmd = """
+        for f in /data/local/tmp/*; do
+            [ -e "${'$'}f" ] || continue
+            b=${'$'}{f##*/}
+            case "${'$'}b" in
+                *.apk|*.zip|*.sh|*.ko|*ksud*|*busybox*|*magisk*|*hydra*|*skroot*)
+                    echo "${'$'}b"
+                    ;;
+            esac
+        done
+    """.trimIndent()
+    val tmpFiles = Shell.cmd(tmpCmd).exec().out
+        .map { it.trim() }
+        .filter { it.isNotEmpty() }
+
+    val tmpPerm = Shell.cmd("stat -c '%a' /data/local/tmp 2>/dev/null").exec().out.joinToString("").trim()
+    val adbEnabled = Shell.cmd("settings get global adb_enabled 2>/dev/null").exec().out.joinToString("").trim() == "1"
+    val selinuxEnforcing = Shell.cmd("getenforce 2>/dev/null").exec().out.joinToString("").trim().equals("Enforcing", ignoreCase = true)
+
+    val magiskResidues = listOf("/cache/magisk.log", "/data/cache/magisk.log", "/data/adb/magisk.db").filter { path ->
+        Shell.cmd("[ -e '$path' ]").exec().code == 0
+    }
+
+    val trickyActive = Shell.cmd("[ -f /data/adb/modules/tricky_store/module.prop ] && [ ! -f /data/adb/modules/tricky_store/disable ]").exec().code == 0
+    val trickyKeybox = Shell.cmd("[ -f /data/adb/tricky_store/keybox.xml ]").exec().code == 0
+
+    var zygiskName = ""
+    for ((modId, label) in listOf(
+        "zygisksu" to "Zygisk Next",
+        "rezygisk" to "ReZygisk",
+        "zygisk_next" to "Zygisk Next",
+        "neozygisk" to "NeoZygisk",
+    )) {
+        if (Shell.cmd("[ -f /data/adb/modules/$modId/module.prop ] && [ ! -f /data/adb/modules/$modId/disable ]").exec().code == 0) {
+            zygiskName = label
+            break
+        }
+    }
+
+    return HydraEnvAudit(
+        tmpSuspiciousFiles = tmpFiles,
+        tmpPermMode = tmpPerm,
+        adbEnabled = adbEnabled,
+        selinuxEnforcing = selinuxEnforcing,
+        magiskLogResidues = magiskResidues,
+        trickyStoreActive = trickyActive,
+        trickyKeyboxPresent = trickyKeybox,
+        zygiskActiveName = zygiskName,
+    )
+}
+
+internal fun cleanDataLocalTmpTraces(): Pair<Int, String> {
+    val cmd = """
+        cnt=0
+        for f in /data/local/tmp/*; do
+            [ -e "${'$'}f" ] || continue
+            b=${'$'}{f##*/}
+            case "${'$'}b" in
+                *.apk|*.zip|*.sh|*.ko|*ksud*|*busybox*|*magisk*|*hydra*|*skroot*)
+                    rm -rf "/data/local/tmp/${'$'}b" 2>/dev/null && cnt=${'$'}((cnt+1))
+                    ;;
+            esac
+        done
+        chmod 771 /data/local/tmp 2>/dev/null
+        chown shell:shell /data/local/tmp 2>/dev/null
+        for l in /cache/magisk.log /data/cache/magisk.log; do
+            [ -e "${'$'}l" ] && rm -f "${'$'}l" 2>/dev/null && cnt=${'$'}((cnt+1))
+        done
+        echo "${'$'}cnt"
+    """.trimIndent()
+    val r = Shell.cmd(cmd).exec()
+    val n = r.out.lastOrNull()?.trim()?.toIntOrNull() ?: 0
+    return n to "已清理 $n 项残留并校准 /data/local/tmp 权限"
+}
+
+internal fun disableAdbDebugging(): Boolean {
+    Shell.cmd("settings put global adb_enabled 0").exec()
+    return Shell.cmd("settings get global adb_enabled 2>/dev/null").exec().out.joinToString("").trim() != "1"
+}
+
+internal fun isQuietModeActive(context: Context): Boolean =
+    context.getSharedPreferences("hydra_quiet", Context.MODE_PRIVATE).getBoolean("active", false)
+
+internal fun enterQuietInspectionMode(context: Context, alsoHideIcon: Boolean): Pair<Boolean, String> {
+    val quietPrefs = context.getSharedPreferences("hydra_quiet", Context.MODE_PRIVATE)
+    if (!quietPrefs.getBoolean("active", false)) {
+        val prevSu = Natives.isSuEnabled()
+        val prevParasite = context.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", true)
+        val prevNoIcon = context.getSharedPreferences("stealth", Context.MODE_PRIVATE).getBoolean("noicon", false)
+        quietPrefs.edit()
+            .putBoolean("active", true)
+            .putBoolean("prev_su_compat", prevSu)
+            .putBoolean("prev_parasite", prevParasite)
+            .putBoolean("prev_noicon", prevNoIcon)
+            .apply()
+    } else {
+        quietPrefs.edit().putBoolean("active", true).apply()
+    }
+
+    val suOff = Natives.setSuEnabled(false)
+    if (suOff) {
+        execKsud("feature save", true)
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE).edit().putInt("su_compat_mode", 2).apply()
+    }
+    context.getSharedPreferences("parasite", Context.MODE_PRIVATE).edit().putBoolean("enabled", false).apply()
+    context.stopService(Intent(context, ParasiteService::class.java))
+    val (cleaned, _) = cleanDataLocalTmpTraces()
+    if (alsoHideIcon) {
+        applyLauncherAppearance(context, getDisguiseMode(context), noIcon = true)
+    }
+    return true to "已进入临检静音模式（su_compat 已关闭，已清理 $cleaned 项痕迹）"
+}
+
+internal fun exitQuietInspectionMode(context: Context): Pair<Boolean, String> {
+    val quietPrefs = context.getSharedPreferences("hydra_quiet", Context.MODE_PRIVATE)
+    val prevSu = quietPrefs.getBoolean("prev_su_compat", true)
+    val prevParasite = quietPrefs.getBoolean("prev_parasite", true)
+    val prevNoIcon = quietPrefs.getBoolean("prev_noicon", false)
+
+    if (Natives.setSuEnabled(prevSu)) {
+        execKsud("feature save", true)
+        context.getSharedPreferences("settings", Context.MODE_PRIVATE)
+            .edit().putInt("su_compat_mode", if (prevSu) 0 else 2).apply()
+    }
+
+    val ultOn = context.getSharedPreferences("ultstealth", Context.MODE_PRIVATE).getBoolean("enabled", false)
+    val restoreParasite = prevParasite && !ultOn
+    context.getSharedPreferences("parasite", Context.MODE_PRIVATE).edit().putBoolean("enabled", restoreParasite).apply()
+    if (restoreParasite) {
+        val si = Intent(context, ParasiteService::class.java)
+        if (android.os.Build.VERSION.SDK_INT >= 26) {
+            context.startForegroundService(si)
+        } else {
+            context.startService(si)
+        }
+    }
+
+    applyLauncherAppearance(context, getDisguiseMode(context), noIcon = prevNoIcon)
+    quietPrefs.edit().putBoolean("active", false).apply()
+    return true to "已退出临检静音模式并恢复原有配置"
+}
+
 internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot {
     val parasitePrefOn = context.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", true)
     val ultStealthPrefOn = context.getSharedPreferences("ultstealth", Context.MODE_PRIVATE).getBoolean("enabled", false)
     val stealthPrefs = context.getSharedPreferences("stealth", Context.MODE_PRIVATE)
-    val disguiseOn = stealthPrefs.getBoolean("disguise", false)
+    val disguiseOn = getDisguiseMode(context) != 0
     val iconHidden = stealthPrefs.getBoolean("noicon", false)
 
     val hydraDirReady = Shell.cmd("[ -d /data/adb/hydra ]").exec().code == 0
@@ -310,6 +539,8 @@ internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot
         ultStealthPrefOn = ultStealthPrefOn,
         disguiseOn = disguiseOn,
         iconHidden = iconHidden,
+        envAudit = collectEnvAudit(),
+        quietModeActive = isQuietModeActive(context),
     )
 }
 
@@ -373,6 +604,8 @@ fun HydraStealthHealthCard(
     onRefresh: () -> Unit,
     onOpenDiagnostics: () -> Unit,
     onOpenWizard: () -> Unit,
+    onOpenQuietMode: () -> Unit,
+    onOpenAudit: () -> Unit,
 ) {
     val context = LocalContext.current
     var snapshot by remember { mutableStateOf<HydraStealthSnapshot?>(null) }
@@ -386,13 +619,14 @@ fun HydraStealthHealthCard(
     val snap = snapshot
     val statusText = when {
         snap == null -> "正在检测隐藏链路与配套模块"
-        snap.issueCount == 0 -> "核心链路正常 · 各项状态一致"
+        snap.quietModeActive -> "临检静音模式开启中 · su_compat 与寄生服务已暂停"
+        snap.issueCount == 0 -> "核心链路正常 · 环境无异常痕迹"
         snap.hasPendingReboot && snap.issueCount == 1 -> "有待重启生效的配套模块"
-        else -> "发现 ${snap.issueCount} 项待处理配置"
+        else -> "发现 ${snap.issueCount} 项待处理或环境痕迹"
     }
     val statusColor = when {
         snap == null -> MaterialTheme.colorScheme.onSurfaceVariant
-        snap.issueCount == 0 -> MaterialTheme.colorScheme.primary
+        snap.quietModeActive || snap.issueCount == 0 -> MaterialTheme.colorScheme.primary
         else -> MaterialTheme.colorScheme.secondary
     }
 
@@ -473,24 +707,52 @@ fun HydraStealthHealthCard(
                         label = "内核名伪装",
                         value = unameText,
                     )
+                    val envText = if (snap.envAudit.envIssueCount == 0) {
+                        "无高风险残留" + if (snap.envAudit.trickyStoreActive) " · TrickyStore 已启用" else ""
+                    } else {
+                        "发现 ${snap.envAudit.envIssueCount} 项环境痕迹（可在详情一键清理）"
+                    }
+                    HealthSummaryRow(
+                        label = "环境与 TEE",
+                        value = envText,
+                    )
                 }
             }
 
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                LiquidButton(
-                    onClick = onOpenDiagnostics,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("详情与一键修复")
+                    LiquidButton(
+                        onClick = onOpenDiagnostics,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text("详情与一键修复")
+                    }
+                    LiquidTonalButton(
+                        onClick = onOpenWizard,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text("极致隐藏向导")
+                    }
                 }
-                LiquidTonalButton(
-                    onClick = onOpenWizard,
-                    contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
-                    Text("极致隐藏向导")
+                    LiquidTonalButton(
+                        onClick = onOpenQuietMode,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(if (snap?.quietModeActive == true) "退出临检模式" else "临检静音模式")
+                    }
+                    LiquidTonalButton(
+                        onClick = onOpenAudit,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text("探测审计日志")
+                    }
                 }
             }
         }
@@ -751,6 +1013,94 @@ fun HydraStealthDiagnosticsDialog(
                         title = "内核名伪装",
                         detail = unameDetail,
                         ok = unameOk,
+                        actionLabel = null,
+                        enabled = false,
+                        onAction = {},
+                    )
+
+                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.4f))
+
+                    Text(
+                        text = "环境痕迹与 TEE 生态",
+                        style = MaterialTheme.typography.labelLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        color = MaterialTheme.colorScheme.onSurface,
+                    )
+
+                    val env = snap.envAudit
+                    val tmpHasResidue = env.tmpSuspiciousFiles.isNotEmpty() || env.magiskLogResidues.isNotEmpty()
+                    val tmpDetail = buildString {
+                        if (env.tmpSuspiciousFiles.isEmpty()) {
+                            append("/data/local/tmp 无可疑包或脚本")
+                        } else {
+                            append("发现 ${env.tmpSuspiciousFiles.size} 项: ")
+                            append(env.tmpSuspiciousFiles.take(3).joinToString(", "))
+                            if (env.tmpSuspiciousFiles.size > 3) append(" 等")
+                        }
+                        if (env.tmpPermMode.isNotEmpty()) {
+                            append(" · 权限 ${env.tmpPermMode}")
+                        }
+                        if (env.magiskLogResidues.isNotEmpty()) {
+                            append(" · 旧日志残留 ${env.magiskLogResidues.size} 项")
+                        }
+                    }
+                    DiagnosticActionRow(
+                        icon = Icons.Outlined.Delete,
+                        title = "/data/local/tmp 残留与权限",
+                        detail = tmpDetail,
+                        ok = !tmpHasResidue,
+                        actionLabel = if (busyKey == "clean_tmp") "清理中…" else if (tmpHasResidue) "一键清理" else null,
+                        enabled = busyKey == null,
+                    ) {
+                        busyKey = "clean_tmp"
+                        scope.launch {
+                            val (_, msg) = withContext(Dispatchers.IO) { cleanDataLocalTmpTraces() }
+                            busyKey = null
+                            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                            onRefresh()
+                        }
+                    }
+
+                    DiagnosticActionRow(
+                        icon = Icons.Outlined.BugReport,
+                        title = "ADB / USB 调试",
+                        detail = if (env.adbEnabled) "已开启（金融与高风控应用常检测此项）" else "已关闭",
+                        ok = !env.adbEnabled,
+                        actionLabel = if (busyKey == "adb_off") "关闭中…" else if (env.adbEnabled) "关闭 ADB" else null,
+                        enabled = busyKey == null,
+                    ) {
+                        busyKey = "adb_off"
+                        scope.launch {
+                            val ok = withContext(Dispatchers.IO) { disableAdbDebugging() }
+                            busyKey = null
+                            Toast.makeText(context, if (ok) "已关闭 ADB 调试" else "关闭失败", Toast.LENGTH_SHORT).show()
+                            onRefresh()
+                        }
+                    }
+
+                    DiagnosticActionRow(
+                        icon = Icons.Outlined.Policy,
+                        title = "SELinux 运行模式",
+                        detail = if (env.selinuxEnforcing) "Enforcing（正常强制模式）" else "非 Enforcing（存在风险特征）",
+                        ok = env.selinuxEnforcing,
+                        actionLabel = null,
+                        enabled = false,
+                        onAction = {},
+                    )
+
+                    val teeDetail = buildString {
+                        append(if (env.trickyStoreActive) "TrickyStore 已启用" else "TrickyStore 未安装或未启用")
+                        if (env.trickyStoreActive) {
+                            append(if (env.trickyKeyboxPresent) " · Keybox 已就绪" else " · 缺少 keybox.xml")
+                        }
+                        append(" · ")
+                        append(if (env.zygiskActiveName.isNotEmpty()) env.zygiskActiveName else "未启用 Zygisk 模块")
+                    }
+                    DiagnosticActionRow(
+                        icon = Icons.Outlined.Lock,
+                        title = "BL / TEE 生态",
+                        detail = teeDetail,
+                        ok = env.trickyStoreActive && env.trickyKeyboxPresent,
                         actionLabel = null,
                         enabled = false,
                         onAction = {},
@@ -1181,6 +1531,440 @@ fun HydraSelinuxFixPromptDialog(
                         contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
                     ) {
                         Text(if (busy) "安装中…" else "自动安装")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HydraDisguisePickerDialog(
+    currentMode: Int,
+    iconHidden: Boolean,
+    onApplied: (Int) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    var selectedMode by remember(currentMode) { mutableIntStateOf(currentMode) }
+
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidDialogSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = "选择桌面伪装外观",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (iconHidden) "当前已启用「隐藏桌面图标」，切换将在恢复图标后展示" else "切换不同的系统组件名称降低特征识别风险",
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+
+                HYDRA_DISGUISE_OPTIONS.forEach { option ->
+                    val selected = selectedMode == option.mode
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = if (selected) 0.92f else 0.55f))
+                            .clickable { selectedMode = option.mode }
+                            .padding(12.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = if (selected) Icons.Outlined.RadioButtonChecked else Icons.Outlined.RadioButtonUnchecked,
+                            contentDescription = null,
+                            tint = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.size(20.dp),
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = option.label,
+                                style = MaterialTheme.typography.labelLarge,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = option.summary,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    LiquidTonalButton(
+                        onClick = onDismiss,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text("取消")
+                    }
+                    LiquidButton(
+                        onClick = {
+                            applyLauncherAppearance(context, selectedMode, iconHidden)
+                            val label = HYDRA_DISGUISE_OPTIONS.firstOrNull { it.mode == selectedMode }?.label ?: "HydraSU 原版"
+                            Toast.makeText(context, "桌面外观已设为「$label」", Toast.LENGTH_SHORT).show()
+                            onApplied(selectedMode)
+                            onDismiss()
+                        },
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text("应用")
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun HydraQuietModeDialog(
+    refreshTick: Int,
+    onStateChanged: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var active by remember { mutableStateOf(isQuietModeActive(context)) }
+    var alsoHideIcon by remember { mutableStateOf(false) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(refreshTick) {
+        active = isQuietModeActive(context)
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidDialogSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Icon(
+                        imageVector = if (active) Icons.Outlined.Restore else Icons.Outlined.RemoveModerator,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(22.dp),
+                    )
+                    Text(
+                        text = if (active) "退出临检静音模式" else "临检静音模式",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                }
+
+                Text(
+                    text = if (active) {
+                        "当前处于临检静音状态（su_compat 与寄生服务已暂停）。点击下方按钮将按进入前的状态快照一键恢复。"
+                    } else {
+                        "打开强风控应用前一键静默环境：自动记录当前状态快照，并暂停 su_compat、停止寄生工作台服务、清理 /data/local/tmp 残留。"
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                if (!active) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clip(RoundedCornerShape(10.dp))
+                            .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.65f))
+                            .clickable { alsoHideIcon = !alsoHideIcon }
+                            .padding(horizontal = 8.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Checkbox(
+                            checked = alsoHideIcon,
+                            onCheckedChange = { alsoHideIcon = it },
+                        )
+                        Text(
+                            text = "同时隐藏桌面图标（建议已记下控制台地址后勾选）",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    LiquidTonalButton(
+                        onClick = onDismiss,
+                        enabled = !busy,
+                        contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
+                    ) {
+                        Text("取消")
+                    }
+                    LiquidButton(
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                val (_, msg) = withContext(Dispatchers.IO) {
+                                    if (active) {
+                                        exitQuietInspectionMode(context)
+                                    } else {
+                                        enterQuietInspectionMode(context, alsoHideIcon)
+                                    }
+                                }
+                                busy = false
+                                Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
+                                onStateChanged()
+                                onDismiss()
+                            }
+                        },
+                        enabled = !busy,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text(
+                            when {
+                                busy -> "执行中…"
+                                active -> "恢复原有配置"
+                                else -> "进入静音模式"
+                            }
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+private data class HydraAuditSnapshot(
+    val sulogSupported: Boolean,
+    val sulogEnabled: Boolean,
+    val ksuLines: List<String>,
+    val avcLines: List<String>,
+)
+
+private fun collectAuditSnapshot(): HydraAuditSnapshot {
+    val supported = getFeatureStatus("sulog") == "supported"
+    val enabled = supported && getFeaturePersistValue("sulog") == 1L
+
+    val ksuCmd = """
+        for f in $(ls -t /data/adb/ksu/log/*.log 2>/dev/null | head -n 2); do
+            tail -n 30 "${'$'}f" 2>/dev/null
+        done
+        dmesg 2>/dev/null | grep -iE 'kernelsu|ksu|hydrasu|su_compat|umount|sulog' | tail -n 50
+    """.trimIndent()
+    val ksuLines = Shell.cmd(ksuCmd).exec().out.filter { it.isNotBlank() }.takeLast(60)
+
+    val avcCmd = "dmesg 2>/dev/null | grep -i 'avc:.*denied' | tail -n 50"
+    val avcLines = Shell.cmd(avcCmd).exec().out.filter { it.isNotBlank() }.takeLast(50)
+
+    return HydraAuditSnapshot(
+        sulogSupported = supported,
+        sulogEnabled = enabled,
+        ksuLines = ksuLines,
+        avcLines = avcLines,
+    )
+}
+
+@Composable
+fun HydraAuditLogDialog(
+    onStateChanged: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    var snapshot by remember { mutableStateOf<HydraAuditSnapshot?>(null) }
+    var filterTab by remember { mutableIntStateOf(0) }
+    var reloadTick by remember { mutableIntStateOf(0) }
+    var busy by remember { mutableStateOf(false) }
+
+    LaunchedEffect(reloadTick) {
+        snapshot = withContext(Dispatchers.IO) {
+            collectAuditSnapshot()
+        }
+    }
+
+    val snap = snapshot
+    val displayLines = remember(snap, filterTab) {
+        if (snap == null) {
+            emptyList()
+        } else {
+            when (filterTab) {
+                1 -> snap.ksuLines
+                2 -> snap.avcLines
+                else -> (snap.ksuLines + snap.avcLines).takeLast(80)
+            }
+        }
+    }
+
+    Dialog(onDismissRequest = onDismiss) {
+        LiquidDialogSurface(
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(22.dp),
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 580.dp)
+                    .padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Outlined.Terminal,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = "探测与审计日志",
+                            style = MaterialTheme.typography.titleMedium,
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                        Text(
+                            text = when {
+                                snap == null -> "正在读取内核审计缓冲…"
+                                !snap.sulogSupported -> "内核未启用 sulog · 仅展示 dmesg 轨迹"
+                                snap.sulogEnabled -> "sulog 监控已开启 · 实时追踪提权与拦截"
+                                else -> "sulog 当前关闭 · 可右侧开启或查看 dmesg"
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (snap?.sulogSupported == true) {
+                        LiquidTonalButton(
+                            onClick = {
+                                val nextVal = if (snap.sulogEnabled) 0 else 1
+                                busy = true
+                                scope.launch {
+                                    val ok = withContext(Dispatchers.IO) {
+                                        execKsud("feature set sulog $nextVal", true) && execKsud("feature save", true)
+                                    }
+                                    busy = false
+                                    if (ok) {
+                                        Toast.makeText(
+                                            context,
+                                            if (nextVal == 1) "sulog 审计已开启" else "sulog 审计已关闭",
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                        reloadTick++
+                                        onStateChanged()
+                                    }
+                                }
+                            },
+                            enabled = !busy,
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                        ) {
+                            Text(if (snap.sulogEnabled) "关闭 sulog" else "开启 sulog")
+                        }
+                    }
+                }
+
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    listOf(0 to "全部", 1 to "KSU 与提权", 2 to "SELinux AVC").forEach { (idx, title) ->
+                        val activeTab = filterTab == idx
+                        if (activeTab) {
+                            LiquidButton(
+                                onClick = { filterTab = idx },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(title)
+                            }
+                        } else {
+                            LiquidTonalButton(
+                                onClick = { filterTab = idx },
+                                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            ) {
+                                Text(title)
+                            }
+                        }
+                    }
+                }
+
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 180.dp, max = 320.dp)
+                        .clip(RoundedCornerShape(10.dp))
+                        .background(MaterialTheme.colorScheme.surfaceContainer.copy(alpha = 0.78f))
+                        .verticalScroll(rememberScrollState())
+                        .padding(12.dp),
+                ) {
+                    SelectionContainer {
+                        Text(
+                            text = when {
+                                snap == null -> "加载中…"
+                                displayLines.isEmpty() -> "当前筛选下暂无相关审计或探测日志"
+                                else -> displayLines.joinToString("\n")
+                            },
+                            style = MaterialTheme.typography.bodySmall.copy(
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp,
+                            ),
+                            color = MaterialTheme.colorScheme.onSurface,
+                        )
+                    }
+                }
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp, Alignment.End),
+                ) {
+                    LiquidTonalButton(
+                        onClick = {
+                            busy = true
+                            scope.launch {
+                                withContext(Dispatchers.IO) { Shell.cmd("dmesg -c >/dev/null 2>&1").exec() }
+                                busy = false
+                                Toast.makeText(context, "已清空内核环形日志", Toast.LENGTH_SHORT).show()
+                                reloadTick++
+                            }
+                        },
+                        enabled = !busy,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text("清空 dmesg")
+                    }
+                    LiquidTonalButton(
+                        onClick = { reloadTick++ },
+                        enabled = !busy,
+                        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 8.dp),
+                    ) {
+                        Text("刷新")
+                    }
+                    LiquidButton(
+                        onClick = onDismiss,
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
+                    ) {
+                        Text("关闭")
                     }
                 }
             }
