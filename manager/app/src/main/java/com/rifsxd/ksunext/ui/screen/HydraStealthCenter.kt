@@ -193,6 +193,7 @@ internal data class HydraStealthSnapshot(
     val iconHidden: Boolean,
     val envAudit: HydraEnvAudit = HydraEnvAudit(),
     val quietModeActive: Boolean = false,
+    val pathHideEnabled: Boolean = false,
 ) {
     val hasPendingReboot: Boolean
         get() = listOf(selinuxFix, autoStart, standaloneConsole).any {
@@ -217,7 +218,6 @@ internal data class HydraStealthSnapshot(
     val issueCount: Int
         get() {
             var count = 0
-            if (unameHideEnabled && !selinuxReadyOrPending) count++
             if (ultStealthPrefOn && !allUltimateModulesPresent) count++
             if ((parasitePrefOn || ultStealthPrefOn) && token.length < 16) count++
             if (parasitePrefOn && portStatus == HydraPortStatus.OFFLINE) count++
@@ -523,6 +523,7 @@ internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot
     val token = readHydraConfigFile("token")
     val unameHideEnabled = readHydraConfigFile("uname_hide") == "1"
     val unameCustomName = readHydraConfigFile("uname_name")
+    val pathHideEnabled = readHydraConfigFile("pathhide_enable") == "1"
     val liveKernelRelease = runCatching { Os.uname().release }.getOrDefault("Unknown")
 
     return HydraStealthSnapshot(
@@ -541,6 +542,7 @@ internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot
         iconHidden = iconHidden,
         envAudit = collectEnvAudit(),
         quietModeActive = isQuietModeActive(context),
+        pathHideEnabled = pathHideEnabled,
     )
 }
 
@@ -694,14 +696,9 @@ fun HydraStealthHealthCard(
                         label = "配套模块",
                         value = modsText,
                     )
-                    val unameText = if (snap.unameHideEnabled) {
-                        if (snap.selinuxReadyOrPending) {
-                            "已开启 · ${snap.liveKernelRelease}"
-                        } else {
-                            "已开启但缺少 SELinux Fix · ${snap.liveKernelRelease}"
-                        }
-                    } else {
-                        "未开启 · ${snap.liveKernelRelease}"
+                    val unameText = buildString {
+                        append(if (snap.unameHideEnabled) "已开启 · ${snap.liveKernelRelease}" else "未开启 · ${snap.liveKernelRelease}")
+                        if (snap.pathHideEnabled) append(" · 路径隐藏已开")
                     }
                     HealthSummaryRow(
                         label = "内核名伪装",
@@ -835,8 +832,8 @@ fun HydraStealthDiagnosticsDialog(
                     DiagnosticActionRow(
                         icon = Icons.Outlined.Security,
                         title = "SELinux Fix 模块",
-                        detail = snap.selinuxFix.summaryLabel(),
-                        ok = snap.selinuxFix.isReadyOrPending && !snap.selinuxFix.hasUpdate,
+                        detail = if (snap.selinuxFix.isReadyOrPending) snap.selinuxFix.summaryLabel() else "v2.06+ 内核免安装（旧版内核可选兼容）",
+                        ok = !snap.selinuxFix.hasUpdate,
                         actionLabel = when {
                             busyKey == "selfix" -> "安装中…"
                             snap.selinuxFix.hasUpdate -> "升级"
@@ -902,7 +899,10 @@ fun HydraStealthDiagnosticsDialog(
                         }
                     }
 
-                    if (snap.missingOrUpdatableCount > 0) {
+                    val coreNeedAction = !snap.autoStart.isReadyOrPending || snap.autoStart.hasUpdate ||
+                        !snap.standaloneConsole.isReadyOrPending || snap.standaloneConsole.hasUpdate ||
+                        snap.selinuxFix.hasUpdate
+                    if (coreNeedAction) {
                         LiquidButton(
                             onClick = {
                                 busyKey = "all"
@@ -910,7 +910,7 @@ fun HydraStealthDiagnosticsDialog(
                                     val msg = withContext(Dispatchers.IO) {
                                         var okCount = 0
                                         var failCount = 0
-                                        if (!snap.selinuxFix.isReadyOrPending || snap.selinuxFix.hasUpdate) {
+                                        if (snap.selinuxFix.hasUpdate) {
                                             if (installSelinuxFixModule(context).first) okCount++ else failCount++
                                         }
                                         if (!snap.autoStart.isReadyOrPending || snap.autoStart.hasUpdate) {
@@ -997,22 +997,28 @@ fun HydraStealthDiagnosticsDialog(
                         }
                     }
 
-                    val unameOk = !snap.unameHideEnabled || snap.selinuxReadyOrPending
                     val unameDetail = buildString {
                         append(if (snap.unameHideEnabled) "已开启" else "未开启")
                         if (snap.unameCustomName.isNotBlank()) {
                             append(" · 目标: ${snap.unameCustomName}")
                         }
                         append(" · 当前生效: ${snap.liveKernelRelease}")
-                        if (snap.unameHideEnabled && !snap.selinuxReadyOrPending) {
-                            append("（缺少 SELinux Fix，内核无法读取配置）")
-                        }
                     }
                     DiagnosticActionRow(
                         icon = Icons.Outlined.Memory,
                         title = "内核名伪装",
                         detail = unameDetail,
-                        ok = unameOk,
+                        ok = true,
+                        actionLabel = null,
+                        enabled = false,
+                        onAction = {},
+                    )
+
+                    DiagnosticActionRow(
+                        icon = Icons.Outlined.Policy,
+                        title = "内核路径隐藏 (/data/adb/hydra)",
+                        detail = if (snap.pathHideEnabled) "已开启（非授权应用不可见 /data/adb/hydra）" else "未开启（可在设置页开关）",
+                        ok = true,
                         actionLabel = null,
                         enabled = false,
                         onAction = {},

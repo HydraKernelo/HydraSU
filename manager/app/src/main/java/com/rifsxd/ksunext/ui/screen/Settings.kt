@@ -466,37 +466,58 @@ private fun KernelFeaturesCard(
             var unameHide by rememberSaveable { mutableStateOf(false) }
             var unameName by rememberSaveable { mutableStateOf("") }
             var unameLoaded by rememberSaveable { mutableStateOf(false) }
-            LaunchedEffect(Unit) {
+            var pathHideEnabled by rememberSaveable { mutableStateOf(false) }
+            LaunchedEffect(Unit, stealthRefreshTick) {
                 withContext(Dispatchers.IO) {
                     val h = readCfg("uname_hide")
                     val n = readCfg("uname_name")
+                    val ph = readCfg("pathhide_enable")
                     unameHide = h == "1"
                     unameName = n
+                    pathHideEnabled = ph == "1"
                     unameLoaded = true
                 }
             }
             SwitchItem(
                 icon = Icons.Outlined.Memory,
                 title = "隐藏内核名字",
-                summary = "开启后重启生效 · 未自定义时按内核版本自动生成标准命名 · 默认关闭",
+                summary = "开启后 5 秒内生效 · v2.06+ 内核免 SELinux Fix · 同步伪装 /proc/version",
                 checked = unameHide,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 scope.launch(Dispatchers.IO) {
                     val okw = writeCfg("uname_hide", if (it) "1" else "0")
-                    val needsSelinuxFix = it && okw && !isSelinuxFixPresent()
                     withContext(Dispatchers.Main) {
                         unameHide = it
                         Toast.makeText(
                             stealthCtx,
-                            if (okw) "已保存 · 重启后生效" else "写入 /data/adb/hydra 失败（root shell 异常）",
+                            if (okw) "已保存 · 约 5 秒内自动生效（无需重启）" else "写入 /data/adb/hydra 失败（root shell 异常）",
                             Toast.LENGTH_LONG
                         ).show()
                         onStealthStateChanged()
-                        if (needsSelinuxFix) {
-                            onPromptSelinuxFix()
-                        }
+                    }
+                }
+            }
+
+            SwitchItem(
+                icon = Icons.Outlined.Policy,
+                title = "内核路径隐藏",
+                summary = "向非授权普通应用隐藏 /data/adb 与 /data/adb/hydra · 5 秒内动态生效（默认关闭）",
+                checked = pathHideEnabled,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) {
+                scope.launch(Dispatchers.IO) {
+                    val okw = writeCfg("pathhide_enable", if (it) "1" else "0")
+                    withContext(Dispatchers.Main) {
+                        if (okw) pathHideEnabled = it
+                        Toast.makeText(
+                            stealthCtx,
+                            if (okw) (if (it) "路径隐藏已开启 · 5 秒内生效" else "路径隐藏已关闭 · 5 秒内生效") else "写入 /data/adb/hydra 失败（root shell 异常）",
+                            Toast.LENGTH_LONG
+                        ).show()
+                        onStealthStateChanged()
                     }
                 }
             }
@@ -522,7 +543,7 @@ private fun KernelFeaturesCard(
                             withContext(Dispatchers.Main) {
                                 Toast.makeText(
                                     stealthCtx,
-                                    if (okw) "已保存 · 重启后生效" else "写入失败（root shell 异常）",
+                                    if (okw) "已保存 · 约 5 秒内自动生效（无需重启）" else "写入失败（root shell 异常）",
                                     Toast.LENGTH_LONG
                                 ).show()
                                 onStealthStateChanged()

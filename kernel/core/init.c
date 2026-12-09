@@ -28,6 +28,7 @@
 #include "feature/adb_root.h"
 #include "feature/selinux_hide.h"
 #include "feature/sulog.h"
+#include "feature/pathhide.h"
 #include "infra/symbol_resolver.h"
 
 #if defined(__x86_64__) && !defined(CONFIG_KSU_X86_PATCH_SYSCALL_DISPATCHER)
@@ -96,17 +97,25 @@ module_param_named(bundled, ksu_bundled, bool, 0);
 /* HydraSU stealth: read a small config file from /data/adb/hydra/ */
 static int ksu_read_cfg(const char *path, char *buf, size_t size)
 {
+	const struct cred *saved = NULL;
 	struct file *fp;
 	loff_t pos = 0;
 	ssize_t n;
 
 	if (size < 1)
 		return -1;
+	if (ksu_cred)
+		saved = override_creds(ksu_cred);
 	fp = filp_open(path, O_RDONLY, 0);
-	if (IS_ERR(fp))
+	if (IS_ERR(fp)) {
+		if (saved)
+			revert_creds(saved);
 		return -1;
+	}
 	n = kernel_read(fp, buf, size - 1, &pos);
 	fput(fp);
+	if (saved)
+		revert_creds(saved);
 	if (n <= 0)
 		return -1;
 	buf[n] = '\0';
@@ -115,40 +124,65 @@ static int ksu_read_cfg(const char *path, char *buf, size_t size)
 
 typedef int (*ksu_set_mem_t)(unsigned long, int);
 
-/* HydraSU stealth: sanitize /proc/version banner in place.
+/* HydraSU stealth: sync /proc/version banner in place with active uname release.
  * The banner lives in .rodata - unlock via resolved set_memory_rw/ro,
- * trim custom-kernel markers from the release segment, re-lock.
- * Official GKI banners (containing "android") are left untouched. */
-static void ksu_stealth_sanitize_banner(void)
+ * update or sanitize in place (page-straddle safe), re-lock. */
+static size_t ksu_banner_cap;
+static char ksu_banner_tmp[512];
+
+static void ksu_stealth_sync_banner(const char *target_rel)
 {
 	unsigned long addr = find_kernel_symbol_exact("linux_banner");
 	ksu_set_mem_t set_rw = (ksu_set_mem_t)find_kernel_symbol_exact("set_memory_rw");
 	ksu_set_mem_t set_ro = (ksu_set_mem_t)find_kernel_symbol_exact("set_memory_ro");
 	char *banner, *rel, *dash, *paren;
+	int nr_pages;
 
 	if (!addr || !set_rw || !set_ro)
 		return;
 	banner = (char *)addr;
 	if (strncmp(banner, "Linux version ", 14))
 		return;
+	if (!ksu_banner_cap)
+		ksu_banner_cap = strlen(banner);
+	if (ksu_banner_cap == 0 || ksu_banner_cap >= sizeof(ksu_banner_tmp))
+		return;
+
 	rel = banner + 14;
 	dash = strchr(rel, '-');
 	paren = strchr(rel, '(');
+	nr_pages = ((((unsigned long)banner + ksu_banner_cap) & PAGE_MASK) ==
+		    ((unsigned long)banner & PAGE_MASK)) ? 1 : 2;
+
+	if (target_rel && target_rel[0] && paren) {
+		int written = scnprintf(ksu_banner_tmp, sizeof(ksu_banner_tmp),
+					"Linux version %s %s", target_rel, paren);
+		if (written > 0 && (size_t)written <= ksu_banner_cap) {
+			set_rw((unsigned long)banner & PAGE_MASK, nr_pages);
+			memcpy(banner, ksu_banner_tmp, (size_t)written);
+			if ((size_t)written < ksu_banner_cap)
+				memset(banner + written, 0, ksu_banner_cap - (size_t)written);
+			set_ro((unsigned long)banner & PAGE_MASK, nr_pages);
+		}
+		return;
+	}
+
 	if (!dash || !paren || dash >= paren || strstr(rel, "android"))
 		return;
 
-	set_rw((unsigned long)banner & PAGE_MASK, 1);
+	set_rw((unsigned long)banner & PAGE_MASK, nr_pages);
 	memmove(rel + (size_t)(dash - rel), paren - 1, strlen(paren - 1) + 1);
-	set_ro((unsigned long)banner & PAGE_MASK, 1);
+	set_ro((unsigned long)banner & PAGE_MASK, nr_pages);
 }
 
 /* HydraSU stealth: /data is not yet mounted at module-init time on many
  * devices, so the config is polled from a delayed workqueue instead
  * (5s for the first hour, then every 60s, indefinitely).
- * Applying the rename as soon as the config shows up, without reboot. */
+ * Applying updates dynamically without reboot. */
 static int ksu_uname_tries;
 static int ksu_uname_applied;
 static char ksu_orig_release[__NEW_UTS_LEN + 1];
+static char ksu_last_custom[__NEW_UTS_LEN + 1];
 
 static void ksu_uname_work_fn(struct work_struct *ws);
 static DECLARE_DELAYED_WORK(ksu_uname_work, ksu_uname_work_fn);
@@ -192,13 +226,7 @@ static void ksu_grant_poll(void)
 								sizeof(p->rp_config.profile.selinux_domain));
 						}
 					}
-					printk(KERN_INFO "H: g pre uid=%u fresh=%d ver=%d gc=%d domlen=%zu key=%s\n",
-						uid, fresh_used ? 1 : 0, p->version,
-						p->rp_config.profile.groups_count,
-						strnlen(p->rp_config.profile.selinux_domain,
-							sizeof(p->rp_config.profile.selinux_domain)),
-						p->key);
-					{ int sret = ksu_set_app_profile(p); printk(KERN_INFO "H: g set uid=%u ret=%d\n", uid, sret); }
+					ksu_set_app_profile(p);
 					if (!fresh_used)
 						ksu_put_app_profile(p);
 				} else if (revoke && now) {
@@ -206,8 +234,7 @@ static void ksu_grant_poll(void)
 					if (p) {
 						p->allow_su = false;
 						p->nrp_config.use_default = true;
-						if (ksu_set_app_profile(p) == 0)
-							printk(KERN_INFO "H: revoke uid=%u\n", uid);
+						ksu_set_app_profile(p);
 						ksu_put_app_profile(p);
 					}
 				}
@@ -220,38 +247,33 @@ static void ksu_grant_poll(void)
 static void ksu_uname_work_fn(struct work_struct *ws)
 {
 	static char flag[8];
+	static char ph_flag[8];
 	static char custom[__NEW_UTS_LEN + 1];
 	static char newrel[__NEW_UTS_LEN + 1];
 	static char suffix[48];
-	flag[0] = flag[1] = 0;
-	custom[0] = 0;
-	newrel[0] = 0;
 	char hexc[] = "0123456789abcdef";
 	char *base, *dash;
 	size_t n;
 	int i, sl, hide;
 
+	flag[0] = flag[1] = 0;
+	ph_flag[0] = ph_flag[1] = 0;
+	custom[0] = 0;
+	newrel[0] = 0;
+
 	hide = ksu_read_cfg("/data/adb/hydra/uname_hide", flag, sizeof(flag) - 1);
-	/* HydraSU debug: report probe result so the manager/user can see it */
-	{
-		struct file *df = filp_open("/data/adb/hydra/uname_hide", O_RDONLY, 0);
-		long derr = IS_ERR(df) ? PTR_ERR(df) : (fput(df), 0);
-		printk(KERN_INFO "H: w t=%d open=%ld hide=%d applied=%d\n",
-		       ksu_uname_tries, derr, hide, ksu_uname_applied);
-	}
 	if (hide <= 0) {
 		/* /data not mounted yet - keep watching */
 	} else if (flag[0] == '1') {
-		if (!ksu_uname_applied) {
+		if (ksu_read_cfg("/data/adb/hydra/uname_name", custom, __NEW_UTS_LEN) > 0) {
+			char *e = custom + strlen(custom);
+			while (e > custom && (e[-1] == '\n' || e[-1] == '\r' || e[-1] == ' '))
+				*--e = '\0';
+		}
+		if (!ksu_uname_applied || strcmp(custom, ksu_last_custom) != 0) {
 			if (!ksu_orig_release[0])
 				strscpy(ksu_orig_release, init_uts_ns.name.release,
 					sizeof(ksu_orig_release));
-			ksu_stealth_sanitize_banner();
-			if (ksu_read_cfg("/data/adb/hydra/uname_name", custom, __NEW_UTS_LEN) > 0) {
-				char *e = custom + strlen(custom);
-				while (e > custom && (e[-1] == '\n' || e[-1] == '\r' || e[-1] == ' '))
-					*--e = '\0';
-			}
 			base = ksu_orig_release[0] ? ksu_orig_release : init_uts_ns.name.release;
 			if (custom[0]) {
 				strscpy(newrel, custom, sizeof(newrel));
@@ -263,17 +285,17 @@ static void ksu_uname_work_fn(struct work_struct *ws)
 				memcpy(newrel, base, n);
 				newrel[n] = '\0';
 #if LINUX_VERSION_CODE < KERNEL_VERSION(5, 15, 0)
-			scnprintf(suffix, sizeof(suffix), "-android12-0-g");
+				scnprintf(suffix, sizeof(suffix), "-android12-0-g");
 #elif LINUX_VERSION_CODE < KERNEL_VERSION(6, 1, 0)
-			scnprintf(suffix, sizeof(suffix), "-android13-0-g");
+				scnprintf(suffix, sizeof(suffix), "-android13-0-g");
 #elif LINUX_VERSION_CODE < KERNEL_VERSION(6, 6, 0)
-			scnprintf(suffix, sizeof(suffix), "-android14-0-g");
+				scnprintf(suffix, sizeof(suffix), "-android14-0-g");
 #elif LINUX_VERSION_CODE < KERNEL_VERSION(6, 12, 0)
-			scnprintf(suffix, sizeof(suffix), "-android15-0-g");
+				scnprintf(suffix, sizeof(suffix), "-android15-0-g");
 #elif LINUX_VERSION_CODE < KERNEL_VERSION(6, 18, 0)
-			scnprintf(suffix, sizeof(suffix), "-android16-0-g");
+				scnprintf(suffix, sizeof(suffix), "-android16-0-g");
 #else
-			scnprintf(suffix, sizeof(suffix), "-android17-0-g");
+				scnprintf(suffix, sizeof(suffix), "-android17-0-g");
 #endif
 				sl = strlen(suffix);
 				for (i = 0; i < 12; i++) {
@@ -285,13 +307,20 @@ static void ksu_uname_work_fn(struct work_struct *ws)
 				strncat(newrel, suffix, sizeof(newrel) - strlen(newrel) - 1);
 			}
 			strscpy(init_uts_ns.name.release, newrel, sizeof(init_uts_ns.name.release));
+			ksu_stealth_sync_banner(newrel);
+			strscpy(ksu_last_custom, custom, sizeof(ksu_last_custom));
 			ksu_uname_applied = 1;
-			printk(KERN_INFO "H: applied\n");
 		}
 	} else if (ksu_uname_applied) {
-		/* switch turned off at runtime: restore the original release */
+		/* switch turned off at runtime: restore the original release and banner */
 		strscpy(init_uts_ns.name.release, ksu_orig_release, sizeof(init_uts_ns.name.release));
+		ksu_stealth_sync_banner(ksu_orig_release);
+		ksu_last_custom[0] = '\0';
 		ksu_uname_applied = 0;
+	}
+
+	if (ksu_read_cfg("/data/adb/hydra/pathhide_enable", ph_flag, sizeof(ph_flag) - 1) > 0) {
+		ksu_pathhide_set_enabled(ph_flag[0] == '1');
 	}
 
 	ksu_grant_poll();
@@ -411,7 +440,6 @@ int __init kernelsu_init(void)
 	/* HydraSU stealth: poll /data/adb/hydra config via delayed work -
 	 * the filesystem is usually not mounted when the module loads. */
 	schedule_delayed_work(&ksu_uname_work, msecs_to_jiffies(10000));
-	printk(KERN_INFO "H: watcher start\n");
 
 #endif
 #endif
@@ -421,6 +449,7 @@ int __init kernelsu_init(void)
 void __exit kernelsu_exit(void)
 {
 	// Phase 1: Stop all hooks first to prevent new callbacks
+	ksu_pathhide_exit();
 	ksu_syscall_hook_manager_exit();
 
 	ksu_supercalls_exit();
