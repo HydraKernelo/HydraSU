@@ -1764,7 +1764,7 @@ private data class HydraAuditSnapshot(
     val avcLines: List<String>,
 )
 
-private fun collectAuditSnapshot(): HydraAuditSnapshot {
+private suspend fun collectAuditSnapshot(): HydraAuditSnapshot {
     val supported = getFeatureStatus("sulog") == "supported"
     val enabled = supported && getFeaturePersistValue("sulog") == 1L
 
