@@ -451,50 +451,78 @@ private fun KernelFeaturesCard(
                 onStealthStateChanged()
             }
 
-            // ---- 隐藏内核名字 ----
+            // ---- 隐藏内核名字 & 路径隐藏 ----
             val cfgDir = "/data/adb/hydra"
             fun readCfg(name: String): String =
                 Shell.cmd("cat $cfgDir/$name 2>/dev/null").exec().out.joinToString("").trim()
 
             fun writeCfg(name: String, value: String): Boolean {
+                val safe = value.trim().replace("'", "")
                 Shell.cmd("mkdir -p $cfgDir").exec()
-                Shell.cmd("echo '$value' > $cfgDir/$name").exec()
+                Shell.cmd("printf '%s\\n' '$safe' > $cfgDir/$name").exec()
                 val back = Shell.cmd("cat $cfgDir/$name 2>/dev/null").exec().out.joinToString("").trim()
-                return back == value.trim()
+                return back == safe
             }
 
             var unameHide by rememberSaveable { mutableStateOf(false) }
             var unameName by rememberSaveable { mutableStateOf("") }
             var unameLoaded by rememberSaveable { mutableStateOf(false) }
             var pathHideEnabled by rememberSaveable { mutableStateOf(false) }
+            var hydraKernelReady by rememberSaveable { mutableStateOf(false) }
+            var hydraPathhideReady by rememberSaveable { mutableStateOf(false) }
+            var liveUnameRelease by rememberSaveable { mutableStateOf("") }
             LaunchedEffect(Unit, stealthRefreshTick) {
                 withContext(Dispatchers.IO) {
                     val h = readCfg("uname_hide")
                     val n = readCfg("uname_name")
                     val ph = readCfg("pathhide_enable")
-                    unameHide = h == "1"
+                    val kReady = runCatching { Natives.isHydraUnameSupported() }.getOrDefault(false)
+                    val phReady = runCatching { Natives.isHydraPathhideSupported() }.getOrDefault(false)
+                    val kUnameLive = if (kReady) runCatching { Natives.isHydraUnameEnabled() }.getOrDefault(false) else false
+                    val kPhLive = if (phReady) runCatching { Natives.isHydraPathhideEnabled() }.getOrDefault(false) else false
+                    val rel = runCatching { android.system.Os.uname().release }.getOrDefault("")
+
+                    hydraKernelReady = kReady
+                    hydraPathhideReady = phReady
+                    liveUnameRelease = rel
+                    unameHide = if (h.isNotEmpty()) h == "1" else kUnameLive
                     unameName = n
-                    pathHideEnabled = ph == "1"
+                    pathHideEnabled = if (ph.isNotEmpty()) ph == "1" else kPhLive
                     unameLoaded = true
                 }
             }
             SwitchItem(
                 icon = Icons.Outlined.Memory,
                 title = "隐藏内核名字",
-                summary = "开启后 5 秒内生效 · v2.06+ 内核免 SELinux Fix · 同步伪装 /proc/version",
+                summary = if (hydraKernelReady) {
+                    "实时内核名: $liveUnameRelease · 开关即刻生效（免重启 / 免 SELinux Fix）"
+                } else {
+                    "当前运行的仍是旧版 LKM 驱动 · 请先到主页「安装 → 直接安装」刷入新版并重启"
+                },
                 checked = unameHide,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 scope.launch(Dispatchers.IO) {
                     val okw = writeCfg("uname_hide", if (it) "1" else "0")
+                    val kReady = runCatching { Natives.isHydraUnameSupported() }.getOrDefault(false)
+                    val synced = if (kReady) runCatching { Natives.syncHydraUname(if (it) 1 else 0) }.getOrDefault(false) else false
+                    val nowRel = runCatching { android.system.Os.uname().release }.getOrDefault("")
+                    val needSelfix = okw && it && !kReady && !isSelinuxFixPresent()
                     withContext(Dispatchers.Main) {
-                        unameHide = it
-                        Toast.makeText(
-                            stealthCtx,
-                            if (okw) "已保存 · 约 5 秒内自动生效（无需重启）" else "写入 /data/adb/hydra 失败（root shell 异常）",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        hydraKernelReady = kReady
+                        liveUnameRelease = nowRel
+                        if (okw) unameHide = it
+                        val msg = when {
+                            !okw -> "写入 /data/adb/hydra 失败（root shell 异常）"
+                            kReady && synced -> if (it) "内核名已立即切换: $nowRel" else "内核名已立即恢复: $nowRel"
+                            kReady -> "已写入配置，但内核同步返回失败（请检查管理器授权）"
+                            else -> "配置已保存，但当前运行的仍是旧版 LKM 驱动，请先到主页「安装 → 直接安装」刷入新版 LKM 并重启"
+                        }
+                        Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
+                        if (needSelfix) {
+                            onPromptSelinuxFix()
+                        }
                         onStealthStateChanged()
                     }
                 }
@@ -503,20 +531,29 @@ private fun KernelFeaturesCard(
             SwitchItem(
                 icon = Icons.Outlined.Policy,
                 title = "内核路径隐藏",
-                summary = "向非授权普通应用隐藏 /data/adb 与 /data/adb/hydra · 5 秒内动态生效（默认关闭）",
+                summary = if (hydraPathhideReady) {
+                    "向非授权普通应用隐藏 /data/adb 与 /data/adb/hydra · 即时动态生效（默认关闭）"
+                } else {
+                    "需先到主页「安装 → 直接安装」刷入 v2.07+ LKM 驱动并重启后生效"
+                },
                 checked = pathHideEnabled,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 scope.launch(Dispatchers.IO) {
                     val okw = writeCfg("pathhide_enable", if (it) "1" else "0")
+                    val phReady = runCatching { Natives.isHydraPathhideSupported() }.getOrDefault(false)
+                    val synced = if (phReady) runCatching { Natives.setHydraPathhideEnabled(it) }.getOrDefault(false) else false
                     withContext(Dispatchers.Main) {
+                        hydraPathhideReady = phReady
                         if (okw) pathHideEnabled = it
-                        Toast.makeText(
-                            stealthCtx,
-                            if (okw) (if (it) "路径隐藏已开启 · 5 秒内生效" else "路径隐藏已关闭 · 5 秒内生效") else "写入 /data/adb/hydra 失败（root shell 异常）",
-                            Toast.LENGTH_LONG
-                        ).show()
+                        val msg = when {
+                            !okw -> "写入 /data/adb/hydra 失败（root shell 异常）"
+                            phReady && synced -> if (it) "路径隐藏已立即开启" else "路径隐藏已立即关闭"
+                            phReady -> "已写入配置，但内核路径隐藏同步失败"
+                            else -> "配置已保存，但当前运行的仍是旧版 LKM 驱动，请先到主页「安装 → 直接安装」刷入新版 LKM 并重启"
+                        }
+                        Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
                         onStealthStateChanged()
                     }
                 }
@@ -540,12 +577,24 @@ private fun KernelFeaturesCard(
                     onClick = {
                         scope.launch(Dispatchers.IO) {
                             val okw = writeCfg("uname_name", unameName)
+                            val kReady = runCatching { Natives.isHydraUnameSupported() }.getOrDefault(false)
+                            val synced = if (okw && kReady && unameHide) {
+                                runCatching { Natives.syncHydraUname(2) }.getOrDefault(false)
+                            } else {
+                                false
+                            }
+                            val nowRel = runCatching { android.system.Os.uname().release }.getOrDefault("")
                             withContext(Dispatchers.Main) {
-                                Toast.makeText(
-                                    stealthCtx,
-                                    if (okw) "已保存 · 约 5 秒内自动生效（无需重启）" else "写入失败（root shell 异常）",
-                                    Toast.LENGTH_LONG
-                                ).show()
+                                hydraKernelReady = kReady
+                                liveUnameRelease = nowRel
+                                val msg = when {
+                                    !okw -> "写入失败（root shell 异常）"
+                                    kReady && unameHide && synced -> "内核名已立即生效: $nowRel"
+                                    kReady && unameHide -> "已保存配置，但内核即时应用失败"
+                                    kReady -> "已保存自定义内核名，开启上方「隐藏内核名字」即可立即生效"
+                                    else -> "已保存配置，但当前运行的是旧版 LKM 驱动，请先到主页「安装」刷入新版 LKM 并重启"
+                                }
+                                Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
                                 onStealthStateChanged()
                             }
                         }

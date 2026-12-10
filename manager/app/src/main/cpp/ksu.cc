@@ -268,6 +268,45 @@ bool is_avc_spoof_enabled() {
     return cmd.value != 0;
 }
 
+bool is_hydra_uname_supported() {
+    uint64_t value = 0;
+    bool supported = false;
+    return get_feature(KSU_FEATURE_HYDRA_UNAME, &value, &supported) && supported;
+}
+
+bool is_hydra_uname_enabled() {
+    uint64_t value = 0;
+    bool supported = false;
+    if (!get_feature(KSU_FEATURE_HYDRA_UNAME, &value, &supported) || !supported) {
+        return false;
+    }
+    return value != 0;
+}
+
+bool sync_hydra_uname(int mode) {
+    uint64_t v = mode <= 0 ? 0ULL : static_cast<uint64_t>(mode);
+    return set_feature(KSU_FEATURE_HYDRA_UNAME, v);
+}
+
+bool is_hydra_pathhide_supported() {
+    uint64_t value = 0;
+    bool supported = false;
+    return get_feature(KSU_FEATURE_HYDRA_PATHHIDE, &value, &supported) && supported;
+}
+
+bool is_hydra_pathhide_enabled() {
+    uint64_t value = 0;
+    bool supported = false;
+    if (!get_feature(KSU_FEATURE_HYDRA_PATHHIDE, &value, &supported) || !supported) {
+        return false;
+    }
+    return value != 0;
+}
+
+bool set_hydra_pathhide_enabled(bool enabled) {
+    return set_feature(KSU_FEATURE_HYDRA_PATHHIDE, enabled ? 1ULL : 0ULL);
+}
+
 const char* get_hook_mode(void)
 {
     static struct ksu_get_hook_mode_cmd cmd = {0};

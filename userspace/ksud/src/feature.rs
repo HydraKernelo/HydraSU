@@ -22,6 +22,8 @@ pub enum FeatureId {
     AdbRoot = 3,
     SelinuxHide = 4,
     AvcSpoof = 10003,
+    HydraUname = 10004,
+    HydraPathhide = 10005,
 }
 
 impl FeatureId {
@@ -33,6 +35,8 @@ impl FeatureId {
             3 => Some(Self::AdbRoot),
             4 => Some(Self::SelinuxHide),
             10003 => Some(Self::AvcSpoof),
+            10004 => Some(Self::HydraUname),
+            10005 => Some(Self::HydraPathhide),
             _ => None,
         }
     }
@@ -45,6 +49,8 @@ impl FeatureId {
             Self::AdbRoot => "adb_root",
             Self::SelinuxHide => "selinux_hide",
             Self::AvcSpoof => "avc_spoof",
+            Self::HydraUname => "hydra_uname",
+            Self::HydraPathhide => "hydra_pathhide",
         }
     }
 
@@ -66,6 +72,12 @@ impl FeatureId {
             Self::AvcSpoof => {
                 "AVC Spoof - fix selinux context leak due to avc denial"
             }
+            Self::HydraUname => {
+                "Hydra Uname - synchronous kernel release & /proc/version banner spoofing"
+            }
+            Self::HydraPathhide => {
+                "Hydra Pathhide - dynamically hide sensitive /data/adb paths from untrusted apps"
+            }
         }
     }
 }
@@ -78,6 +90,8 @@ fn parse_feature_id(name: &str) -> Result<FeatureId> {
         "adb_root" | "3" => Ok(FeatureId::AdbRoot),
         "selinux_hide" | "4" => Ok(FeatureId::SelinuxHide),
         "avc_spoof" | "10003" => Ok(FeatureId::AvcSpoof),
+        "hydra_uname" | "10004" => Ok(FeatureId::HydraUname),
+        "hydra_pathhide" | "10005" => Ok(FeatureId::HydraPathhide),
         _ => bail!("Unknown feature: {name}"),
     }
 }
@@ -325,6 +339,8 @@ pub fn list_features() {
         FeatureId::AdbRoot,
         FeatureId::SelinuxHide,
         FeatureId::AvcSpoof,
+        FeatureId::HydraUname,
+        FeatureId::HydraPathhide,
     ];
 
     for feature_id in &all_features {

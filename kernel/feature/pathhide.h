@@ -8,5 +8,6 @@ void ksu_pathhide_init(void);
 void ksu_pathhide_exit(void);
 void ksu_pathhide_load_config(void);
 void ksu_pathhide_set_enabled(bool enabled);
+bool ksu_pathhide_is_enabled(void);
 
 #endif

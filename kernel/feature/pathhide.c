@@ -260,10 +260,15 @@ void ksu_pathhide_load_config(void)
 	mutex_unlock(&pathhide_lock);
 }
 
+bool ksu_pathhide_is_enabled(void)
+{
+	return READ_ONCE(pathhide_ready);
+}
+
 void ksu_pathhide_set_enabled(bool enabled)
 {
 	mutex_lock(&pathhide_lock);
-	if (enabled == pathhide_ready) {
+	if (enabled == READ_ONCE(pathhide_ready)) {
 		mutex_unlock(&pathhide_lock);
 		return;
 	}
@@ -275,13 +280,13 @@ void ksu_pathhide_set_enabled(bool enabled)
 		ksu_syscall_table_hook(__NR_faccessat, hydra_faccessat, &orig_faccessat);
 		ksu_syscall_table_hook(__NR_newfstatat, hydra_newfstatat, &orig_newfstatat);
 		ksu_syscall_table_hook(__NR_getdents64, hydra_getdents64, &orig_getdents64);
-		pathhide_ready = true;
+		WRITE_ONCE(pathhide_ready, true);
 	} else {
 		ksu_syscall_table_unhook(__NR_openat);
 		ksu_syscall_table_unhook(__NR_faccessat);
 		ksu_syscall_table_unhook(__NR_newfstatat);
 		ksu_syscall_table_unhook(__NR_getdents64);
-		pathhide_ready = false;
+		WRITE_ONCE(pathhide_ready, false);
 	}
 	mutex_unlock(&pathhide_lock);
 }

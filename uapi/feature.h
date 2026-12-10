@@ -10,6 +10,8 @@ enum ksu_feature_id {
 
     // custom extensions
     KSU_FEATURE_AVC_SPOOF = 10003,
+    KSU_FEATURE_HYDRA_UNAME = 10004,
+    KSU_FEATURE_HYDRA_PATHHIDE = 10005,
 
     KSU_FEATURE_MAX
 };

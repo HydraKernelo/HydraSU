@@ -428,6 +428,42 @@ Java_com_rifsxd_ksunext_Natives_setAvcSpoofEnabled(JNIEnv *env, jobject thiz, jb
 }
 
 extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_rifsxd_ksunext_Natives_isHydraUnameSupported(JNIEnv *env, jobject thiz) {
+    return is_hydra_uname_supported();
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_rifsxd_ksunext_Natives_isHydraUnameEnabled(JNIEnv *env, jobject thiz) {
+    return is_hydra_uname_enabled();
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_rifsxd_ksunext_Natives_syncHydraUname(JNIEnv *env, jobject thiz, jint mode) {
+    return sync_hydra_uname(mode);
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_rifsxd_ksunext_Natives_isHydraPathhideSupported(JNIEnv *env, jobject thiz) {
+    return is_hydra_pathhide_supported();
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_rifsxd_ksunext_Natives_isHydraPathhideEnabled(JNIEnv *env, jobject thiz) {
+    return is_hydra_pathhide_enabled();
+}
+
+extern "C"
+JNIEXPORT jboolean JNICALL
+Java_com_rifsxd_ksunext_Natives_setHydraPathhideEnabled(JNIEnv *env, jobject thiz, jboolean enabled) {
+    return set_hydra_pathhide_enabled(enabled);
+}
+
+extern "C"
 JNIEXPORT jstring JNICALL
 Java_com_rifsxd_ksunext_Natives_getUserName(JNIEnv *env, jobject thiz, jint uid) {
     struct passwd *pw = getpwuid((uid_t) uid);

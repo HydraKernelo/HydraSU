@@ -143,6 +143,13 @@ object Natives {
     external fun isAvcSpoofEnabled(): Boolean
     external fun setAvcSpoofEnabled(enabled: Boolean): Boolean
 
+    external fun isHydraUnameSupported(): Boolean
+    external fun isHydraUnameEnabled(): Boolean
+    external fun syncHydraUname(mode: Int): Boolean
+    external fun isHydraPathhideSupported(): Boolean
+    external fun isHydraPathhideEnabled(): Boolean
+    external fun setHydraPathhideEnabled(enabled: Boolean): Boolean
+
     external fun getSuperuserCount(): Int
 
     private const val KSU_GET_INFO_FLAG_MANAGER = 1 shl 1

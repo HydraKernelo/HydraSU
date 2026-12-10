@@ -69,6 +69,14 @@ bool set_avc_spoof_enabled(bool enabled);
 
 bool is_avc_spoof_enabled();
 
+// HydraSU synchronous kernel stealth
+bool is_hydra_uname_supported();
+bool is_hydra_uname_enabled();
+bool sync_hydra_uname(int mode);
+bool is_hydra_pathhide_supported();
+bool is_hydra_pathhide_enabled();
+bool set_hydra_pathhide_enabled(bool enabled);
+
 bool get_allow_list(struct ksu_new_get_allow_list_cmd *);
 
 inline std::pair<int, int> legacy_get_info() {

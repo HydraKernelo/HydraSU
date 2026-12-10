@@ -194,6 +194,10 @@ internal data class HydraStealthSnapshot(
     val envAudit: HydraEnvAudit = HydraEnvAudit(),
     val quietModeActive: Boolean = false,
     val pathHideEnabled: Boolean = false,
+    val hydraKernelReady: Boolean = false,
+    val hydraUnameLiveActive: Boolean = false,
+    val hydraPathhideReady: Boolean = false,
+    val hydraPathhideLiveActive: Boolean = false,
 ) {
     val hasPendingReboot: Boolean
         get() = listOf(selinuxFix, autoStart, standaloneConsole).any {
@@ -223,6 +227,7 @@ internal data class HydraStealthSnapshot(
             if (parasitePrefOn && portStatus == HydraPortStatus.OFFLINE) count++
             if (updatableModulesCount > 0) count++
             if (hasPendingReboot) count++
+            if (!hydraKernelReady) count++
             count += envAudit.envIssueCount
             return count
         }
@@ -525,6 +530,10 @@ internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot
     val unameCustomName = readHydraConfigFile("uname_name")
     val pathHideEnabled = readHydraConfigFile("pathhide_enable") == "1"
     val liveKernelRelease = runCatching { Os.uname().release }.getOrDefault("Unknown")
+    val hydraKernelReady = runCatching { Natives.isHydraUnameSupported() }.getOrDefault(false)
+    val hydraUnameLiveActive = if (hydraKernelReady) runCatching { Natives.isHydraUnameEnabled() }.getOrDefault(false) else false
+    val hydraPathhideReady = runCatching { Natives.isHydraPathhideSupported() }.getOrDefault(false)
+    val hydraPathhideLiveActive = if (hydraPathhideReady) runCatching { Natives.isHydraPathhideEnabled() }.getOrDefault(false) else false
 
     return HydraStealthSnapshot(
         selinuxFix = probeSingleModule("hydrasu_selinux_fix", "SELinux Fix 模块", "v1.0", 1),
@@ -543,6 +552,10 @@ internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot
         envAudit = collectEnvAudit(),
         quietModeActive = isQuietModeActive(context),
         pathHideEnabled = pathHideEnabled,
+        hydraKernelReady = hydraKernelReady,
+        hydraUnameLiveActive = hydraUnameLiveActive,
+        hydraPathhideReady = hydraPathhideReady,
+        hydraPathhideLiveActive = hydraPathhideLiveActive,
     )
 }
 
@@ -684,6 +697,14 @@ fun HydraStealthHealthCard(
             if (snap != null) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     HealthSummaryRow(
+                        label = "内核隐匿驱动",
+                        value = if (snap.hydraKernelReady) {
+                            "v2.07+ 即时驱动已就绪（0 秒热切换）"
+                        } else {
+                            "旧版 LKM 运行中 · 请到主页「安装 → 直接安装」更新并重启"
+                        },
+                    )
+                    HealthSummaryRow(
                         label = "控制台通道",
                         value = portStatusLabel(snap.portStatus),
                     )
@@ -697,8 +718,15 @@ fun HydraStealthHealthCard(
                         value = modsText,
                     )
                     val unameText = buildString {
-                        append(if (snap.unameHideEnabled) "已开启 · ${snap.liveKernelRelease}" else "未开启 · ${snap.liveKernelRelease}")
-                        if (snap.pathHideEnabled) append(" · 路径隐藏已开")
+                        when {
+                            snap.hydraKernelReady && snap.hydraUnameLiveActive -> append("内核已生效 · ${snap.liveKernelRelease}")
+                            snap.unameHideEnabled && !snap.hydraKernelReady -> append("配置已开但驱动未升级 · ${snap.liveKernelRelease}")
+                            snap.unameHideEnabled -> append("配置已开 · ${snap.liveKernelRelease}")
+                            else -> append("未开启 · ${snap.liveKernelRelease}")
+                        }
+                        if (snap.pathHideEnabled) {
+                            append(if (snap.hydraPathhideLiveActive) " · 路径隐藏生效中" else " · 路径隐藏待驱动更新")
+                        }
                     }
                     HealthSummaryRow(
                         label = "内核名伪装",
@@ -830,10 +858,28 @@ fun HydraStealthDiagnosticsDialog(
                     )
                 } else {
                     DiagnosticActionRow(
+                        icon = Icons.Outlined.Memory,
+                        title = "内核隐匿驱动 (LKM)",
+                        detail = if (snap.hydraKernelReady) {
+                            "v2.07+ 即时同步驱动运行中（内核名与路径隐藏均可毫秒级热切换）"
+                        } else {
+                            "当前加载的是旧版 LKM，更新 APK 不会自动替换内核驱动；请前往主页「安装 → 直接安装」刷入新版并重启"
+                        },
+                        ok = snap.hydraKernelReady,
+                        actionLabel = null,
+                        enabled = false,
+                        onAction = {},
+                    )
+
+                    DiagnosticActionRow(
                         icon = Icons.Outlined.Security,
                         title = "SELinux Fix 模块",
-                        detail = if (snap.selinuxFix.isReadyOrPending) snap.selinuxFix.summaryLabel() else "v2.06+ 内核免安装（旧版内核可选兼容）",
-                        ok = !snap.selinuxFix.hasUpdate,
+                        detail = when {
+                            snap.selinuxFix.isReadyOrPending -> snap.selinuxFix.summaryLabel()
+                            snap.hydraKernelReady -> "v2.07+ 内核已内置直读提权，无需安装"
+                            else -> "旧版内核若开启内核名隐藏建议安装"
+                        },
+                        ok = !snap.selinuxFix.hasUpdate && (snap.hydraKernelReady || snap.selinuxFix.isReadyOrPending || !snap.unameHideEnabled),
                         actionLabel = when {
                             busyKey == "selfix" -> "安装中…"
                             snap.selinuxFix.hasUpdate -> "升级"
@@ -998,7 +1044,12 @@ fun HydraStealthDiagnosticsDialog(
                     }
 
                     val unameDetail = buildString {
-                        append(if (snap.unameHideEnabled) "已开启" else "未开启")
+                        when {
+                            snap.hydraKernelReady && snap.hydraUnameLiveActive -> append("内核已生效")
+                            snap.unameHideEnabled && !snap.hydraKernelReady -> append("配置已开启（需更新 LKM 驱动并重启）")
+                            snap.unameHideEnabled -> append("配置已开启（等待同步）")
+                            else -> append("未开启")
+                        }
                         if (snap.unameCustomName.isNotBlank()) {
                             append(" · 目标: ${snap.unameCustomName}")
                         }
@@ -1008,17 +1059,23 @@ fun HydraStealthDiagnosticsDialog(
                         icon = Icons.Outlined.Memory,
                         title = "内核名伪装",
                         detail = unameDetail,
-                        ok = true,
+                        ok = snap.hydraKernelReady || !snap.unameHideEnabled,
                         actionLabel = null,
                         enabled = false,
                         onAction = {},
                     )
 
+                    val pathDetail = when {
+                        snap.hydraPathhideReady && snap.hydraPathhideLiveActive -> "内核路径隐藏已实时生效（/data/adb 对普通应用不可见）"
+                        snap.pathHideEnabled && !snap.hydraPathhideReady -> "配置已开启，但需刷入 v2.07+ LKM 并重启后生效"
+                        snap.hydraPathhideReady -> "已就绪 · 当前未开启（可在设置页即时切换）"
+                        else -> "未开启（且当前 LKM 不支持路径隐藏动态开关）"
+                    }
                     DiagnosticActionRow(
                         icon = Icons.Outlined.Policy,
                         title = "内核路径隐藏 (/data/adb/hydra)",
-                        detail = if (snap.pathHideEnabled) "已开启（非授权应用不可见 /data/adb/hydra）" else "未开启（可在设置页开关）",
-                        ok = true,
+                        detail = pathDetail,
+                        ok = snap.hydraPathhideReady || !snap.pathHideEnabled,
                         actionLabel = null,
                         enabled = false,
                         onAction = {},
