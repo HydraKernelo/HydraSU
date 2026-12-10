@@ -19,6 +19,7 @@ HydraSU 专注「隐匿边界清晰、卸载管理器后仍可控、高质感现
 - [x] **环境痕迹深度清理、临检静音模式、探测审计与多伪装外观（`v2.05`）**：`/data/local/tmp` 与 Magisk 残留检测/一键清理、TrickyStore/Keybox/Zygisk 联动体检、一键临检静音与快照恢复、`sulog`/AVC 探测审计弹窗、4 套系统组件伪装入口。
 - [x] **去 `SELinux Fix` 内核配置直读、无挂载版本同步伪装与安全路径隐藏（`v2.06`）**：内核通过 `ksu_cred` 直接读取 `/data/adb/hydra` 免装 `SELinux Fix`；`uname` 与 `/proc/version` 动态同步且 5 秒热切换生效；静默 `dmesg` 调试指纹；修复 `pathhide` `getdents64` 与高权限误伤缺陷并增加运行时开关；全 8 路 GKI KMI `.ko` 永久归档至 Release。
 - [x] **内核隐藏毫秒级同步驱动 & 旧 LKM 能力实时自检（`v2.07`）**：注册 `hydra_uname`/`hydra_pathhide` 原生内核特性接口，管理器与 `ksud` 操作 0 秒同步生效；改用 `ksu_patch_text` 页边界 fixmap 替代未检查的 `set_memory_rw`，彻底规避 ARM64 `.rodata` 页表写异常；管理器实时探测运行中的 `.ko` 驱动能力并清晰提示更新 LKM 重启。
+- [x] **主页双更新提示全面修复（`v2.08`）**：`kernel/Kbuild` 直接读取 `VERSION` 写入准确 `KSU_VERSION_TAG`，修复主页 LKM 驱动更新误判并汉化提示语；`Downloader.kt` 新增多源镜像与 jsDelivr 国内直连兜底，消除无代理/限流网络环境下管理器 APK 在线更新失灵问题。
 - [ ] **寄生工作台与独立控制台双端统一**：对齐界面交互、应用搜索筛选、异步 `apps.json` 刷新与日志浏览体验。
 - [ ] **液态玻璃细节与高刷稳态**：补充触觉反馈、动态降采样与浅色/暗色/纯黑对比度精调。
 - [ ] **CI 流水线加固**：解耦无关桌面平台队列与 Android APK 产出，定期归档 `.ko` 至 Release。

@@ -310,7 +310,7 @@
     <string name="sulog_uid">UID %1$s</string>
     <string name="sulog_status_success">Success</string>
     <string name="sulog_status_exit">Exit %1$d</string>
-    <string name="home_lkm_update_available">A newer bundled LKM is available. Tap to update.</string>
+    <string name="home_lkm_update_available">Newer bundled LKM available (running %1$s, bundled %2$s). Tap to update and reboot.</string>
     <string name="home_lkm_custom">Custom</string>
     <string name="require_manager_version">The current HydraSU manager version %1$d is too low for HydraSU to work properly. Please upgrade manager to version %2$d or higher</string>
     <string name="require_kernel_version">The current HydraSU version %1$d is too low for the manager to work properly. Please upgrade to version %2$d or higher</string>

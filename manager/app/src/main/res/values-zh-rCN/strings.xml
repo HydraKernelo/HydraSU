@@ -308,7 +308,7 @@
   <string name="sulog_uid">UID %1$s</string>
   <string name="sulog_status_success">成功</string>
   <string name="sulog_status_exit">退出码 %1$d</string>
-  <string name="home_lkm_update_available">A newer bundled LKM is available. Tap to update.</string>
+  <string name="home_lkm_update_available">检测到内置新版 LKM 内核驱动（当前 %1$s，内置 %2$s），点击前往安装并重启生效</string>
   <string name="home_lkm_custom">Custom</string>
   <string name="require_kernel_version_gki">Kernel update required</string>
   <string name="select_language">选择语言</string>

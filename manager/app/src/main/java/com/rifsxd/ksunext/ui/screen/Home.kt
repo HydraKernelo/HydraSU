@@ -238,7 +238,7 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                 }
             }
 
-            val currentVersionCode = getManagerVersion(context).second
+            val (currentVersionNameRaw, currentVersionCode) = getManagerVersion(context)
             val requiresNewKernel = isManager && kernelUAPIVersion != null && managerUAPIVersion > kernelUAPIVersion
             val requiresNewManager = isManager && kernelUAPIVersion != null && managerUAPIVersion < kernelUAPIVersion
 
@@ -265,11 +265,27 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                 )
             }
 
-            val showLkmUpdate = isManager && lkmMode == true && Natives.isLkmBundled && ksuVersion?.toLong() != currentVersionCode && !requiresNewKernel && !requiresNewManager
+            val bundledVerNorm = currentVersionNameRaw.trim().removePrefix("v")
+            val runningTagRaw = ksuVersionTag?.trim().orEmpty()
+            val runningTagNorm = runningTagRaw.removePrefix("v")
+            val hydraLkmNeedsUpdate = remember(isManager, lkmMode, ksuVersion, runningTagRaw, bundledVerNorm) {
+                if (!isManager || lkmMode != true) {
+                    false
+                } else {
+                    val lacksSyncDriver = !runCatching { Natives.isHydraUnameSupported() }.getOrDefault(false)
+                    val tagMismatch = runningTagNorm.isNotEmpty() && bundledVerNorm.isNotEmpty() && runningTagNorm != bundledVerNorm
+                    lacksSyncDriver || tagMismatch
+                }
+            }
+            val showLkmUpdate = isManager && lkmMode == true && hydraLkmNeedsUpdate && !requiresNewKernel && !requiresNewManager
 
             if (showLkmUpdate) {
                 WarningCard(
-                    message = stringResource(R.string.home_lkm_update_available),
+                    message = stringResource(
+                        R.string.home_lkm_update_available,
+                        runningTagRaw.ifEmpty { "旧版" },
+                        "v$bundledVerNorm"
+                    ),
                     color = MaterialTheme.colorScheme.surfaceContainerHigh,
                     onClick = { navigator.navigate(InstallScreenDestination) }
                 )
@@ -449,12 +465,10 @@ private fun ModuleCard(onClick: (() -> Unit)? = null) {
 fun UpdateCard() {
     val context = LocalContext.current
     val latestVersionInfo = LatestVersionInfo()
-    
-    var preferSpoofed by remember { mutableStateOf(false) }
-    
-    val newVersion by produceState(initialValue = latestVersionInfo, key1 = preferSpoofed) {
+
+    val newVersion by produceState(initialValue = latestVersionInfo) {
         value = withContext(Dispatchers.IO) {
-            checkNewVersion(preferSpoofed)
+            checkNewVersion(false)
         }
     }
 
@@ -490,109 +504,34 @@ fun UpdateCard() {
                 }
             },
         ) {
-            Column(
+            Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(16.dp)
+                    .padding(16.dp),
+                verticalAlignment = Alignment.CenterVertically
             ) {
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically
-                ) {
-                    Icon(
-                        imageVector = Icons.Outlined.Update,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.padding(end = 12.dp)
-                    )
-                    Text(
-                        text = if (!newVersionTag.isNullOrEmpty()) {
-                            stringResource(id = R.string.new_version_available, newVersionTag, newVersionCode)
-                        } else {
-                            stringResource(id = R.string.new_version_available, "", newVersionCode)
-                        },
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.weight(1f)
-                    )
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant
-                    )
-                }
-
-                Spacer(modifier = Modifier.height(16.dp))
-
-                Column(modifier = Modifier.fillMaxWidth()) {
-                    Text(
-                        text = stringResource(id = R.string.select_build_type),
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(bottom = 8.dp)
-                    )
-
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(48.dp)
-                            .background(
-                                color = MaterialTheme.colorScheme.surfaceContainer,
-                                shape = RoundedCornerShape(10.dp)
-                            )
-                            .padding(4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp)
-                    ) {
-                        FilledTonalButton(
-                            onClick = { preferSpoofed = false },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = if (!preferSpoofed) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                contentColor = if (!preferSpoofed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.Verified,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(stringResource(id = R.string.main), style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-
-                        FilledTonalButton(
-                            onClick = { preferSpoofed = true },
-                            modifier = Modifier
-                                .weight(1f)
-                                .fillMaxHeight(),
-                            colors = ButtonDefaults.filledTonalButtonColors(
-                                containerColor = if (preferSpoofed) MaterialTheme.colorScheme.primary else Color.Transparent,
-                                contentColor = if (preferSpoofed) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSurfaceVariant
-                            ),
-                            shape = RoundedCornerShape(6.dp)
-                        ) {
-                            Row(
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.CenterVertically
-                            ) {
-                                Icon(
-                                    imageVector = Icons.Outlined.VisibilityOff,
-                                    contentDescription = null,
-                                    modifier = Modifier.size(18.dp)
-                                )
-                                Text(stringResource(id = R.string.spoofed), style = MaterialTheme.typography.labelMedium)
-                            }
-                        }
-                    }
-                }
+                Icon(
+                    imageVector = Icons.Outlined.Update,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.padding(end = 12.dp)
+                )
+                Text(
+                    text = if (!newVersionTag.isNullOrEmpty()) {
+                        stringResource(id = R.string.new_version_available, newVersionTag, newVersionCode)
+                    } else {
+                        stringResource(id = R.string.new_version_available, "", newVersionCode)
+                    },
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurface,
+                    modifier = Modifier.weight(1f)
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Icon(
+                    imageVector = Icons.AutoMirrored.Outlined.ArrowForward,
+                    contentDescription = null,
+                    tint = MaterialTheme.colorScheme.onSurfaceVariant
+                )
             }
         }
     }
