@@ -137,10 +137,11 @@ img {
 .brand-mark {
   width: 32px;
   height: 32px;
+  padding: 4px;
   border-radius: 10px;
   border: 1px solid var(--border);
   overflow: hidden;
-  background-color: var(--surface);
+  background-color: #0b0d10;
 }
 
 .brand-mark img {
