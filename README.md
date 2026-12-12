@@ -2,7 +2,7 @@
 
 基于 KernelSU-Next 的纯 LKM 内核级 Root 管理器，聚焦 0 秒内核隐匿、无管理器浏览器控制台、全 8 路 GKI 2.0 KMI 覆盖与原生液态玻璃界面。
 
-[官方网站](https://hydrakernelo.github.io/HydraSU/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
+[官方网站](https://hydrasu.bot.cd/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
 
 > 当前正式版本：`v2.08`（`versionCode: 40208`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
 
@@ -57,7 +57,7 @@
 ## 安装与升级指南
 
 ### 首次安装
-1. 前往 [官方网站](https://hydrakernelo.github.io/HydraSU/) 或 [Releases](https://github.com/HydraKernelo/HydraSU/releases) 下载最新版管理器 APK 并安装。
+1. 前往 [官方网站](https://hydrasu.bot.cd/) 或 [Releases](https://github.com/HydraKernelo/HydraSU/releases) 下载最新版管理器 APK 并安装。
 2. 打开管理器 → **安装** → 选择待修补的 `boot` 或 `init_boot` 镜像（自动匹配并内嵌对应 KMI 的 LKM）→ 刷入镜像并重启设备。
 3. 重启后打开管理器，确认主页显示正常版本与运行状态。
 
@@ -126,6 +126,7 @@ git checkout dev
 | `7kimi` | 浏览器控制方案参考 |
 | `HydraKernelo` | HydraSU 维护者（与 `青凤`） |
 | QQ 群友 | `happy` / `我的错` / `晚雾渡星河` / `沐神` / `爱吃肉的棒男孩` |
+| [DNSHE](https://hydrasu.bot.cd/) | 提供 `hydrasu.bot.cd` 官方域名支持 |
 
 ---
 
