@@ -1,0 +1,1069 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>HydraSU — 面向 Android GKI 2.0 的隐匿态 LKM Root 方案</title>
+  <meta name="description" content="HydraSU 基于 KernelSU-Next 构建，面向 Android GKI 2.0（5.10–6.18）提供全 8 路 KMI 驱动与 SuSFS LKM 支持、0 秒内核隐匿、寄生工作台与无管理器独立控制台。">
+  <meta name="theme-color" content="#0b0d10">
+  <meta name="google" content="notranslate">
+  <link rel="canonical" href="https://hydrasu.bot.cd/">
+  <meta property="og:title" content="HydraSU — 隐匿态 LKM Root 方案">
+  <meta property="og:description" content="覆盖 android12-5.10 至 android17-6.18 的纯 LKM Root 管理器，支持 0 秒内核隐匿、SuSFS LKM、多外观伪装与无管理器控制。">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://hydrasu.bot.cd/">
+  <link rel="icon" type="image/png" href="./assets/favicon.png">
+  <link rel="apple-touch-icon" href="./assets/logo.png">
+  <link rel="stylesheet" href="./styles.css?v=209">
+</head>
+<body>
+  <header class="site-header">
+    <div class="container header-inner">
+      <a class="brand" href="#overview" data-goto-view="overview">
+        <span class="brand-mark">
+          <img src="./assets/logo.png" alt="HydraSU Logo" width="32" height="32">
+        </span>
+        <span>HydraSU</span>
+      </a>
+
+      <nav class="nav-links" id="primary-nav" aria-label="Primary Navigation">
+        <span class="nav-indicator" id="nav-indicator" aria-hidden="true"></span>
+        <button type="button" class="nav-tab active" data-view="overview" data-i18n="nav.overview">概览</button>
+        <button type="button" class="nav-tab" data-view="guide" data-i18n="nav.guide">部署教程</button>
+        <button type="button" class="nav-tab" data-view="authors" data-i18n="nav.authors">作者</button>
+        <button type="button" class="nav-tab" data-view="thanks" data-i18n="nav.thanks">感谢</button>
+        <button type="button" class="nav-tab" data-view="donate" data-i18n="nav.donate">捐赠</button>
+      </nav>
+
+      <div class="header-actions">
+        <a class="icon-btn star-btn" href="https://github.com/HydraKernelo/HydraSU/stargazers" target="_blank" rel="noopener noreferrer" aria-label="Star HydraSU on GitHub">
+          <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
+            <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+          </svg>
+          <span class="star-label-text" data-i18n="nav.star">点 Star</span>
+          <span class="star-count mono" id="header-star-count">1</span>
+        </a>
+        <button type="button" class="icon-btn" id="lang-toggle" aria-label="Switch language">EN</button>
+        <button type="button" class="icon-btn icon-btn-square" id="theme-toggle" aria-label="Toggle theme" title="切换浅色或暗色">
+          <svg class="ic" id="theme-icon-sun" viewBox="0 0 24 24" aria-hidden="true">
+            <circle cx="12" cy="12" r="4"></circle>
+            <path d="M12 2v2"></path>
+            <path d="M12 20v2"></path>
+            <path d="m4.93 4.93 1.41 1.41"></path>
+            <path d="m17.66 17.66 1.41 1.41"></path>
+            <path d="M2 12h2"></path>
+            <path d="M20 12h2"></path>
+            <path d="m6.34 17.66-1.41 1.41"></path>
+            <path d="m19.07 4.93-1.41 1.41"></path>
+          </svg>
+          <svg class="ic hidden" id="theme-icon-moon" viewBox="0 0 24 24" aria-hidden="true">
+            <path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"></path>
+          </svg>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main>
+    <!-- ==================== VIEW 1: OVERVIEW ==================== -->
+    <div class="view-panel is-active" id="view-overview" data-panel="overview">
+      <!-- Hero -->
+      <section class="hero-section">
+        <div class="container hero-grid">
+          <div class="hero-copy">
+            <div class="hero-eyebrow">
+              <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path>
+                <path d="m9 12 2 2 4-4"></path>
+              </svg>
+              <span data-i18n="hero.eyebrow">基于 KernelSU-Next · 已同步最新上游与 SuSFS LKM · GPL-3.0 开源</span>
+            </div>
+            <h1 class="hero-title">HydraSU</h1>
+            <p class="hero-subtitle" data-i18n="hero.subtitle">面向 Android GKI 2.0 的隐匿态 LKM Root 方案</p>
+            <p class="hero-text" data-i18n="hero.desc">
+              专注隐匿边界清晰、卸载管理器后仍完全可控、低侵入纯 LKM 驱动。内置 android12-5.10 至 android17-6.18 全 8 路 KMI 内核模块，支持 0 秒内核版本与路径隐藏、寄生工作台、无管理器独立控制台、SuSFS LKM 在线加载与原生液态玻璃界面。
+            </p>
+            <div class="btn-group">
+              <a class="btn btn-primary download-link" id="hero-dl-btn" data-asset="apk" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_v2.08_40208-release.apk">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
+                  <polyline points="7 10 12 15 17 10"></polyline>
+                  <line x1="12" x2="12" y1="15" y2="3"></line>
+                </svg>
+                <span id="hero-dl-label">下载最新版 v2.08</span>
+              </a>
+              <button type="button" class="btn btn-secondary" data-goto-view="guide" data-i18n="hero.guideBtn">部署与升级教程</button>
+              <a class="btn btn-secondary" href="https://github.com/HydraKernelo/HydraSU" target="_blank" rel="noopener noreferrer">
+                <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                </svg>
+                <span data-i18n="hero.starBtn">GitHub 点 Star 支持</span>
+              </a>
+            </div>
+          </div>
+
+          <aside class="meta-card" aria-label="Build Information">
+            <div class="meta-inner">
+              <div class="meta-head">
+                <span class="meta-head-title" data-i18n="meta.title">当前稳定构建</span>
+                <span class="meta-tag" id="meta-version-badge">v2.08 / 40208</span>
+              </div>
+              <div class="meta-list">
+                <div class="meta-row">
+                  <span class="meta-key" data-i18n="meta.domainKey">官方访问域名</span>
+                  <span class="meta-val mono">hydrasu.bot.cd</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-key" data-i18n="meta.kmiKey">KMI 覆盖</span>
+                  <span class="meta-val" data-i18n="meta.kmiVal">8 路 GKI 2.0 (5.10 – 6.18)</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-key" data-i18n="meta.modeKey">工作架构</span>
+                  <span class="meta-val" data-i18n="meta.modeVal">纯 LKM · 寄生 / 独立双通道</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-key" data-i18n="meta.dateKey">发布日期</span>
+                  <span class="meta-val" id="meta-release-date">2026-12-10</span>
+                </div>
+                <div class="meta-row">
+                  <span class="meta-key" data-i18n="meta.signKey">APK 签名规格</span>
+                  <span class="meta-val mono">v2 · size 0x307</span>
+                </div>
+              </div>
+              <div class="sign-box">
+                <span class="sign-code mono" title="5fab9586f7ec077701103949ecb4c24819e3f9e5648e9d5b54600069fa9292b7">SHA-256: 5fab9586…fa9292b7</span>
+                <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="5fab9586f7ec077701103949ecb4c24819e3f9e5648e9d5b54600069fa9292b7" data-i18n="common.copy">复制</button>
+              </div>
+            </div>
+          </aside>
+        </div>
+      </section>
+
+      <!-- Features -->
+      <section class="section" id="features">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="features.kicker">Core Capabilities</span>
+            <h2 class="section-title" data-i18n="features.title">核心能力</h2>
+            <p class="section-desc" data-i18n="features.desc">保留纯 LKM 通用性与免编内核优势的同时，围绕隐匿链路、SuSFS 协同与运维可控性深度打磨。</p>
+          </div>
+
+          <div class="grid-3">
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="16" height="16" x="4" y="4" rx="2"></rect>
+                  <rect width="6" height="6" x="9" y="9" rx="1"></rect>
+                  <path d="M15 2v2"></path><path d="M15 20v2"></path>
+                  <path d="M2 15h2"></path><path d="M2 9h2"></path>
+                  <path d="M20 15h2"></path><path d="M20 9h2"></path>
+                  <path d="M9 2v2"></path><path d="M9 20v2"></path>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="f1.title">纯 LKM 全 KMI 与 SuSFS 驱动</h3>
+              <p class="card-body" data-i18n="f1.body">内置 android12-5.10 至 android17-6.18 共 8 路 kernelsu.ko 与 susfs_guard_lkm.ko，安装自动匹配且支持开机自动加载与热卸载。</p>
+            </article>
+
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <polygon points="13 2 3 14 12 14 11 22 21 10 12 10 13 2"></polygon>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="f2.title">0 秒内核级实时隐匿</h3>
+              <p class="card-body" data-i18n="f2.body">注册 hydra_uname 与 hydra_pathhide 原生内核特征接口，毫秒级同步切换 uname、/proc/version 与路径隐藏，内置 ksu_cred 直读，免装 SELinux Fix。</p>
+            </article>
+
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="20" height="14" x="2" y="3" rx="2"></rect>
+                  <line x1="8" x2="16" y1="21" y2="21"></line>
+                  <line x1="12" x2="12" y1="17" y2="21"></line>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="f3.title">寄生工作台与极致隐藏</h3>
+              <p class="card-body" data-i18n="f3.body">本地 127.0.0.1:38214 独占密钥控制台。配合 AutoStart 仲裁模块与独立控制台模块，卸载管理器后仍可在浏览器完整管理模块与授权。</p>
+            </article>
+
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M9.88 9.88a3 3 0 1 0 4.24 4.24"></path>
+                  <path d="M10.73 5.08A10.43 10.43 0 0 1 12 5c7 0 10 7 10 7a13.16 13.16 0 0 1-1.67 2.68"></path>
+                  <path d="M6.61 6.61A13.526 13.526 0 0 0 2 12s3 7 10 7a9.74 9.74 0 0 0 5.39-1.61"></path>
+                  <line x1="2" x2="22" y1="2" y2="22"></line>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="f4.title">多外观伪装与临检静音</h3>
+              <p class="card-body" data-i18n="f4.body">支持原版、系统更新、系统服务、设备维护 4 套桌面入口外观与彻底隐藏图标，提供一键临检静音模式并在退出时自动恢复快照。</p>
+            </article>
+
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10"></path>
+                  <path d="M12 8v4"></path>
+                  <path d="M12 16h.01"></path>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="f5.title">隐匿体检与环境清痕</h3>
+              <p class="card-body" data-i18n="f5.body">自动检测 LKM 驱动能力与模块状态，审计 /data/local/tmp、Magisk 残留、ADB、SELinux 与 TrickyStore / Zygisk，支持模块 preinit、热安装与软重启。</p>
+            </article>
+
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <polygon points="12 2 2 7 12 12 22 7 12 2"></polygon>
+                  <polyline points="2 17 12 22 22 17"></polyline>
+                  <polyline points="2 12 12 17 22 12"></polyline>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="f6.title">原生液态玻璃界面</h3>
+              <p class="card-body" data-i18n="f6.body">基于 Jetpack Compose 与 AGSL 实时折射着色器重绘顶栏、底栏与卡片容器，兼顾浅色、暗色与纯黑 AMOLED 对比度。</p>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- Download -->
+      <section class="section" id="download">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="dl.kicker">Releases &amp; Assets</span>
+            <h2 class="section-title" data-i18n="dl.title">下载中心</h2>
+            <p class="section-desc" data-i18n="dl.desc">自动同步 GitHub 最新 Release 资产。国内网络可切换加速镜像线路，升级管理器后请记得同步更新 LKM 内核驱动。</p>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="segmented" role="group" aria-label="Download Mirror">
+              <span class="seg-indicator" aria-hidden="true"></span>
+              <button type="button" class="seg-btn active" data-mirror="direct" data-i18n="dl.mDirect">GitHub 官方直连</button>
+              <button type="button" class="seg-btn" data-mirror="ghproxy" data-i18n="dl.mProxy">国内镜像 gh-proxy</button>
+              <button type="button" class="seg-btn" data-mirror="ghfast" data-i18n="dl.mFast">国内镜像 ghfast</button>
+            </div>
+            <span class="release-status" id="release-sync-status">当前展示版本：v2.08 (40208)</span>
+          </div>
+
+          <div class="grid-2">
+            <article class="card dl-card">
+              <div class="dl-meta">
+                <div class="dl-top">
+                  <span class="dl-type" data-i18n="dl.apkTag">管理器安装包</span>
+                  <span class="dl-size" id="size-apk">17.4 MB</span>
+                </div>
+                <h3 class="card-title" data-i18n="dl.apkTitle">HydraSU Manager APK</h3>
+                <p class="card-body" data-i18n="dl.apkDesc">内嵌全 8 路 KMI 驱动与 ksud，采用专用包名 io.hydra.kernel 与 v2 固定签名，安装即可直接修补或直装 LKM。</p>
+                <code class="dl-file mono" id="name-apk">HydraSU_v2.08_40208-release.apk</code>
+              </div>
+              <div class="dl-foot">
+                <a class="btn btn-primary btn-sm download-link" data-asset="apk" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_v2.08_40208-release.apk">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
+                  <span data-i18n="common.download">下载 APK</span>
+                </a>
+              </div>
+            </article>
+
+            <article class="card dl-card">
+              <div class="dl-meta">
+                <div class="dl-top">
+                  <span class="dl-type" data-i18n="dl.lkmTag">内核驱动合集</span>
+                  <span class="dl-size" id="size-lkm">887 KB</span>
+                </div>
+                <h3 class="card-title" data-i18n="dl.lkmTitle">全 8 路 GKI KMI .ko 归档</h3>
+                <p class="card-body" data-i18n="dl.lkmDesc">包含 android12-5.10 至 android17-6.18 全部 kernelsu.ko，供命令行 ksud、电脑端手动修补或极限排错使用。</p>
+                <code class="dl-file mono" id="name-lkm">HydraSU_v2.08_LKM_all_kmi.zip</code>
+              </div>
+              <div class="dl-foot">
+                <a class="btn btn-secondary btn-sm download-link" data-asset="lkm" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_v2.08_LKM_all_kmi.zip">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
+                  <span data-i18n="common.downloadZip">下载驱动合集</span>
+                </a>
+              </div>
+            </article>
+
+            <article class="card dl-card">
+              <div class="dl-meta">
+                <div class="dl-top">
+                  <span class="dl-type" data-i18n="dl.consoleTag">极致隐藏配套模块</span>
+                  <span class="dl-size" id="size-console">1.13 MB</span>
+                </div>
+                <h3 class="card-title" data-i18n="dl.consoleTitle">独立控制台模块 (Standalone Console)</h3>
+                <p class="card-body" data-i18n="dl.consoleDesc">自带 busybox httpd 与 CGI 路由器。卸载管理器后继续通过 127.0.0.1:38214 浏览器管理模块与权限（APK 内置，亦可单独刷入）。</p>
+                <code class="dl-file mono" id="name-console">HydraSU_Standalone_Console_v3.2.zip</code>
+              </div>
+              <div class="dl-foot">
+                <a class="btn btn-secondary btn-sm download-link" data-asset="console" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_Standalone_Console_v3.2.zip">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
+                  <span data-i18n="common.downloadModule">下载模块 ZIP</span>
+                </a>
+              </div>
+            </article>
+
+            <article class="card dl-card">
+              <div class="dl-meta">
+                <div class="dl-top">
+                  <span class="dl-type" data-i18n="dl.autoTag">端口仲裁模块</span>
+                  <span class="dl-size" id="size-autostart">2.2 KB</span>
+                </div>
+                <h3 class="card-title" data-i18n="dl.autoTitle">AutoStart 仲裁模块</h3>
+                <p class="card-body" data-i18n="dl.autoDesc">开机静默仲裁 /data/adb/hydra/ult_mode 信号，协调寄生工作台与独立控制台的 38214 端口占用与自动拉起。</p>
+                <code class="dl-file mono" id="name-autostart">HydraSU_AutoStart_v2.5.zip</code>
+              </div>
+              <div class="dl-foot">
+                <a class="btn btn-secondary btn-sm download-link" data-asset="autostart" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_AutoStart_v2.5.zip">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
+                  <span data-i18n="common.downloadModule">下载模块 ZIP</span>
+                </a>
+              </div>
+            </article>
+          </div>
+
+          <div class="subpanel">
+            <div class="verify-row">
+              <div class="verify-info">
+                <span class="verify-title" data-i18n="dl.signTitle">官方 APK 签名校验信息（v1 + v2 固定签名，KernelSU 驱动认主凭证）</span>
+                <span class="verify-digest mono">size: 0x307 · SHA-256: 5fab9586f7ec077701103949ecb4c24819e3f9e5648e9d5b54600069fa9292b7</span>
+              </div>
+              <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="5fab9586f7ec077701103949ecb4c24819e3f9e5648e9d5b54600069fa9292b7" data-i18n="dl.copySign">复制签名指纹</button>
+            </div>
+            <details>
+              <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--text);" data-i18n="dl.notesSummary">查看当前版本更新日志</summary>
+              <pre class="release-notes" id="release-notes-body">### HydraSU v2.08 更新内容（主页 LKM 驱动更新与管理器在线更新双修复）
+
+- 修复主页不提示内核 LKM 驱动更新：kernel/Kbuild 直接读取仓库 VERSION 生成精准 KSU_VERSION_TAG；Home.kt 移除失灵的 isLkmBundled 与错位版本号比较，改为结合 Natives.isHydraUnameSupported() 与版本标签真实对比。
+- 修复管理器 APK 在线更新检查失灵：Downloader.kt 增加标准请求头、gh-proxy / ghfast 镜像轮询及 jsDelivr 国内直连兜底。
+- 最新 dev 分支已同步上游 KernelSU-Next（233dc619bd），原生合入全 8 路 SuSFS LKM、热安装、module preinit 与软重启。</pre>
+            </details>
+          </div>
+        </div>
+      </section>
+
+      <!-- Architecture -->
+      <section class="section" id="architecture">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="arch.kicker">Dual Control Architecture</span>
+            <h2 class="section-title" data-i18n="arch.title">双模式控制台架构</h2>
+            <p class="section-desc" data-i18n="arch.desc">日常使用管理器与寄生工作台，高隐匿场景可一键向导切换为「无管理器模式」，两者共享 /data/adb/hydra 持久状态。</p>
+          </div>
+
+          <div class="grid-2">
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <rect width="14" height="20" x="5" y="2" rx="2" ry="2"></rect>
+                  <line x1="12" x2="12.01" y1="18" y2="18"></line>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="arch.m1Title">常规 LKM + 寄生工作台模式</h3>
+              <ul class="list-clean">
+                <li><svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span data-i18n="arch.m1a">保留 HydraSU 原生 App 管理全部模块、App Profile 与内核设置</span></li>
+                <li><svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span data-i18n="arch.m1b">ParasiteService 在 127.0.0.1:38214 提供完整浏览器 Web 管理台</span></li>
+                <li><svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span data-i18n="arch.m1c">支持 4 套系统图标外观伪装或隐藏桌面图标</span></li>
+              </ul>
+            </article>
+
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"></circle>
+                  <line x1="2" x2="22" y1="12" y2="12"></line>
+                  <path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"></path>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="arch.m2Title">极致隐藏 · 无管理器模式</h3>
+              <ul class="list-clean">
+                <li><svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span data-i18n="arch.m2a">4 步向导自动停用寄生服务、刷入 AutoStart + 独立控制台并写入 ult_mode</span></li>
+                <li><svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span data-i18n="arch.m2b">彻底卸载 HydraSU 管理器 APK，不留任何包名与服务指纹</span></li>
+                <li><svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"></polyline></svg><span data-i18n="arch.m2c">保留浏览器凭密钥管理模块、应用 Root 权限与内核隐匿开关</span></li>
+              </ul>
+            </article>
+          </div>
+        </div>
+      </section>
+
+      <!-- KMI Matrix -->
+      <section class="section" id="kmi">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="kmi.kicker">Supported Kernels</span>
+            <h2 class="section-title" data-i18n="kmi.title">支持的 GKI 2.0 内核矩阵</h2>
+            <p class="section-desc" data-i18n="kmi.desc">每次发版均通过 GitHub Actions 在 8 路官方 GKI 工具链下执行严格无警告编译与打包，同步编译 kernelsu.ko 与 susfs_guard_lkm.ko。</p>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="kmi.colKmi">GKI KMI 分支</th>
+                  <th data-i18n="kmi.colArch">架构</th>
+                  <th data-i18n="kmi.colMode">注入模式</th>
+                  <th data-i18n="kmi.colArtifact">内置驱动文件名</th>
+                  <th data-i18n="kmi.colStatus">打包状态</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td class="mono">android12-5.10</td><td class="mono">arm64-v8a</td><td>LKM</td><td class="mono">android12-5.10_kernelsu.ko</td><td><span class="status-pill" data-i18n="kmi.bundled">APK 内置 + Release 归档</span></td></tr>
+                <tr><td class="mono">android13-5.10</td><td class="mono">arm64-v8a</td><td>LKM</td><td class="mono">android13-5.10_kernelsu.ko</td><td><span class="status-pill" data-i18n="kmi.bundled">APK 内置 + Release 归档</span></td></tr>
+                <tr><td class="mono">android13-5.15</td><td class="mono">arm64-v8a</td><td>LKM</td><td class="mono">android13-5.15_kernelsu.ko</td><td><span class="status-pill" data-i18n="kmi.bundled">APK 内置 + Release 归档</span></td></tr>
+                <tr><td class="mono">android14-5.15</td><td class="mono">arm64-v8a</td><td>LKM</td><td class="mono">android14-5.15_kernelsu.ko</td><td><span class="status-pill" data-i18n="kmi.bundled">APK 内置 + Release 归档</span></td></tr>
+                <tr><td class="mono">android14-6.1</td><td class="mono">arm64-v8a</td><td>LKM</td><td class="mono">android14-6.1_kernelsu.ko</td><td><span class="status-pill" data-i18n="kmi.bundled">APK 内置 + Release 归档</span></td></tr>
+                <tr><td class="mono">android15-6.6</td><td class="mono">arm64-v8a</td><td>LKM</td><td class="mono">android15-6.6_kernelsu.ko</td><td><span class="status-pill" data-i18n="kmi.bundled">APK 内置 + Release 归档</span></td></tr>
+                <tr><td class="mono">android16-6.12</td><td class="mono">arm64-v8a</td><td>LKM</td><td class="mono">android16-6.12_kernelsu.ko</td><td><span class="status-pill" data-i18n="kmi.bundled">APK 内置 + Release 归档</span></td></tr>
+                <tr><td class="mono">android17-6.18</td><td class="mono">arm64-v8a</td><td>LKM</td><td class="mono">android17-6.18_kernelsu.ko</td><td><span class="status-pill" data-i18n="kmi.bundled">APK 内置 + Release 归档</span></td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- Roadmap -->
+      <section class="section" id="roadmap">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="road.kicker">Development Roadmap</span>
+            <h2 class="section-title" data-i18n="road.title">演进路线</h2>
+            <p class="section-desc" data-i18n="road.desc">坚持隐匿边界清晰、功能可回滚、纯 LKM 通用架构。</p>
+          </div>
+
+          <div class="table-wrap">
+            <div class="roadmap-row">
+              <span class="roadmap-ver done">v2.04 – v2.06</span>
+              <div class="roadmap-content">
+                <span class="roadmap-title" data-i18n="road.r1t">隐匿闭环与内核直读架构</span>
+                <span class="roadmap-desc" data-i18n="road.r1d">隐匿体检、极致隐藏 4 步向导、AutoStart v2.5 仲裁、环境清痕与临检静音、内核 ksu_cred 直读配置免装 SELinux Fix、dmesg 零指纹静默。</span>
+              </div>
+            </div>
+            <div class="roadmap-row">
+              <span class="roadmap-ver done">v2.07 – v2.08</span>
+              <div class="roadmap-content">
+                <span class="roadmap-title" data-i18n="road.r2t">毫秒级即时隐匿与上游基座同步</span>
+                <span class="roadmap-desc" data-i18n="road.r2d">注册原生内核特征号 10004/10005 实现 0 秒切换，ksu_patch_text 安全写入 ARM64 .rodata，主页与镜像更新修复，现已全量合入 KernelSU-Next 上游与 8 路 SuSFS LKM。</span>
+              </div>
+            </div>
+            <div class="roadmap-row">
+              <span class="roadmap-ver">v2.09</span>
+              <div class="roadmap-content">
+                <span class="roadmap-title" data-i18n="road.r3t">工作台彻底修复与独立「Hydra」特色页</span>
+                <span class="roadmap-desc" data-i18n="road.r3d">重写寄生工作台 HTTP 字节流与 ksud 模块控制，升级独立控制台 v3.3 修复 /apps 协议，底栏单开「Hydra」专页与原生设置解耦。</span>
+              </div>
+            </div>
+            <div class="roadmap-row">
+              <span class="roadmap-ver">v2.10</span>
+              <div class="roadmap-content">
+                <span class="roadmap-title" data-i18n="road.r4t">对标 SukiSU-Ultra / 官方 KSU 内核隐匿增强</span>
+                <span class="roadmap-desc" data-i18n="road.r4d">纯 LKM 实现 /proc/cmdline BL 脱敏、增强 pathhide（statx/faccessat2/readlinkat + 自定义路径）、自定义 Umount 列表及金融/游戏一键隔离预设。</span>
+              </div>
+            </div>
+            <div class="roadmap-row">
+              <span class="roadmap-ver">v2.11</span>
+              <div class="roadmap-content">
+                <span class="roadmap-title" data-i18n="road.r5t">全量备份迁移与 120Hz 渲染稳态</span>
+                <span class="roadmap-desc" data-i18n="road.r5d">授权白名单与隐匿规则一键导入导出、原厂 Boot 备份校验防砖机制、液态玻璃高刷性能与三主题对比度精调。</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- FAQ -->
+      <section class="section" id="faq">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker">FAQ</span>
+            <h2 class="section-title" data-i18n="faq.title">常见问题</h2>
+          </div>
+
+          <div class="faq-list">
+            <details class="faq-item">
+              <summary>
+                <span data-i18n="faq.q1">更新新版 APK 后为什么「隐藏内核名字」还没有即时生效</span>
+                <svg class="ic ic-sm faq-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </summary>
+              <p class="faq-answer" data-i18n="faq.a1">升级管理器 APK 不会自动替换已经刷在 Boot 分区里的内核模块（kernelsu.ko）。请在安装新版 APK 后前往主页「安装 → 直接安装（推荐）」并重启设备一次，激活 v2.07+ 内核驱动即可享受 0 秒即时切换。</p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span data-i18n="faq.q2">v2.06 及以上版本还需要安装 SELinux Fix 模块吗</span>
+                <svg class="ic ic-sm faq-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </summary>
+              <p class="faq-answer" data-i18n="faq.a2">不需要。v2.06+ 内核已在 ksu_read_cfg 与 pathhide 配置读取处切换为 ksu_cred 上下文直读，无需额外安装任何 SELinux 规则放行模块。</p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span data-i18n="faq.q3">「极致隐藏 · 无管理器模式」下卸载了 App 要怎么恢复管理</span>
+                <svg class="ic ic-sm faq-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </summary>
+              <p class="faq-answer" data-i18n="faq.a3">在向导完成且重启验证后，直接使用本机浏览器打开此前备份的 127.0.0.1:38214 专属访问地址，输入 Token 即可继续开关模块或授予/撤销 Root 权限；需要时随时重装同一官方签名的 HydraSU APK 也会自动认主。</p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span data-i18n="faq.q4">如何确认设备与 HydraSU 是否匹配</span>
+                <svg class="ic ic-sm faq-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </summary>
+              <p class="faq-answer" data-i18n="faq.a4">设备需为 arm64-v8a 且内核为 Android GKI 2.0（Linux 5.10、5.15、6.1、6.6、6.12 或 6.18）。安装 HydraSU APK 后即使暂未 Root，也可以在主页与安装页查看系统识别到的 KMI 版本。</p>
+            </details>
+
+            <details class="faq-item">
+              <summary>
+                <span data-i18n="faq.q5">寄生工作台的 38214 端口会被其他 App 发现或未授权访问吗</span>
+                <svg class="ic ic-sm faq-chevron" viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"></polyline></svg>
+              </summary>
+              <p class="faq-answer" data-i18n="faq.a5">服务端仅绑定本地回环 127.0.0.1，所有请求必须携带存储于 root 隔离区 /data/adb/hydra/token 的 32 位随机密钥；普通未授权应用既无法猜出密钥，也可配合「临检静音模式」一键暂停服务。</p>
+            </details>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 2: DEPLOYMENT GUIDE ==================== -->
+    <div class="view-panel" id="view-guide" data-panel="guide">
+      <section class="section-first">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="guide.kicker">Deployment Tutorial</span>
+            <h2 class="section-title" data-i18n="guide.title">HydraSU 完整部署教程</h2>
+            <p class="section-desc" data-i18n="guide.desc">涵盖 GKI 2.0 首次安装、旧版升级 LKM、无管理器模式切换、SuSFS LKM 加载与源码自建排错，按下方标签页切换具体场景。</p>
+          </div>
+
+          <div class="toolbar-row">
+            <div class="segmented" role="tablist" aria-label="Deployment Scenarios">
+              <span class="seg-indicator" aria-hidden="true"></span>
+              <button type="button" class="seg-btn active" role="tab" data-guide="install" aria-selected="true" data-i18n="guide.tabInstall">首次安装</button>
+              <button type="button" class="seg-btn" role="tab" data-guide="upgrade" aria-selected="false" data-i18n="guide.tabUpgrade">升级 LKM 驱动</button>
+              <button type="button" class="seg-btn" role="tab" data-guide="ultimate" aria-selected="false" data-i18n="guide.tabUltimate">无管理器模式</button>
+              <button type="button" class="seg-btn" role="tab" data-guide="susfs" aria-selected="false" data-i18n="guide.tabSusfs">SuSFS LKM</button>
+              <button type="button" class="seg-btn" role="tab" data-guide="build" aria-selected="false" data-i18n="guide.tabBuild">源码与救砖</button>
+            </div>
+          </div>
+
+          <!-- Sub-tab 1: Fresh Install -->
+          <div class="guide-panel active" id="guide-install">
+            <div class="guide-grid">
+              <article class="card">
+                <span class="step-num">STEP 01</span>
+                <h3 class="card-title" data-i18n="g.i1t">准备同版本原厂镜像</h3>
+                <p class="card-body" data-i18n="g.i1b">从设备当前完整卡刷包或线刷包提取 boot.img（5.10 内核常见）或 init_boot.img（6.1 及以上常见），并提前保留一份原厂镜像用于紧急还原。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 02</span>
+                <h3 class="card-title" data-i18n="g.i2t">修补镜像并注入 KMI 驱动</h3>
+                <p class="card-body" data-i18n="g.i2b">安装官方签名 HydraSU APK，打开「主页 → 安装 → 选择并修补一个文件」，管理器会自动识别设备 KMI 并写入对应 .ko，无需联网下载。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 03</span>
+                <h3 class="card-title" data-i18n="g.i3t">先临时启动再永久刷入</h3>
+                <p class="card-body" data-i18n="g.i3b">重启进入 Fastboot 模式后，建议先执行 fastboot boot 测试启动，确认开机且主页显示工作正常后，再执行 fastboot flash 永久写入。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 04</span>
+                <h3 class="card-title" data-i18n="g.i4t">完成体检与开启隐匿</h3>
+                <p class="card-body" data-i18n="g.i4b">进入「设置 → 内核隐匿中心」确认 hydra_uname 与 hydra_pathhide 显示就绪，按需开启内核版本伪装、路径隐藏与多外观图标伪装。</p>
+              </article>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span class="cmd-title" data-i18n="g.cmdInstallTitle">常用 ADB / Fastboot 刷入参考命令（按实际分区替换 boot 或 init_boot）</span>
+                <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="adb reboot bootloader&#10;# 1. 推荐先临时引导测试能否正常进系统&#10;fastboot boot hydrasu_patched.img&#10;# 2. 确认无误后再永久写入当前槽位（若为 6.1+ 通常替换为 init_boot）&#10;adb reboot bootloader&#10;fastboot flash boot hydrasu_patched.img&#10;fastboot reboot" data-i18n="common.copy">复制</button>
+              </div>
+              <pre class="cmd-pre mono">adb reboot bootloader
+# 1. 推荐先临时引导测试能否正常进系统
+fastboot boot hydrasu_patched.img
+# 2. 确认无误后再永久写入当前槽位（若为 6.1+ 通常替换为 init_boot）
+adb reboot bootloader
+fastboot flash boot hydrasu_patched.img
+fastboot reboot</pre>
+            </div>
+          </div>
+
+          <!-- Sub-tab 2: Upgrade LKM -->
+          <div class="guide-panel" id="guide-upgrade">
+            <div class="guide-grid">
+              <article class="card">
+                <span class="step-num">STEP 01</span>
+                <h3 class="card-title" data-i18n="g.u1t">覆盖安装新版 APK</h3>
+                <p class="card-body" data-i18n="g.u1b">下载最新版 HydraSU APK 并覆盖安装。v2.08 主页会自动对比内核运行标签与内置驱动能力，当检测到旧版 LKM 时直接弹出更新提示。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 02</span>
+                <h3 class="card-title" data-i18n="g.u2t">主页直接安装新 LKM</h3>
+                <p class="card-body" data-i18n="g.u2b">点击主页提示卡或进入「安装 → 直接安装（推荐）」，把 APK 内置最新版 .ko 写入当前激活槽位的 Boot / init_boot 分区。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 03</span>
+                <h3 class="card-title" data-i18n="g.u3t">重启激活 0 秒新特性</h3>
+                <p class="card-body" data-i18n="g.u3b">重启设备一次后，「隐匿体检」将显示驱动已就绪。v2.06+ 已彻底去除 SELinux Fix 模块依赖，旧版修复模块可直接卸载。</p>
+              </article>
+            </div>
+          </div>
+
+          <!-- Sub-tab 3: Managerless Ultimate Stealth -->
+          <div class="guide-panel" id="guide-ultimate">
+            <div class="guide-grid">
+              <article class="card">
+                <span class="step-num">STEP 01</span>
+                <h3 class="card-title" data-i18n="g.l1t">运行向导刷入双模块</h3>
+                <p class="card-body" data-i18n="g.l1b">打开隐匿体检或设置中的「极致隐藏向导」，确认停用寄生服务并自动刷入内置 AutoStart v2.5 与 Standalone Console v3.2。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 02</span>
+                <h3 class="card-title" data-i18n="g.l2t">保存专属访问密钥</h3>
+                <p class="card-body" data-i18n="g.l2b">在向导第二步复制完整的 127.0.0.1:38214 控制台地址与持久化密钥（位于 /data/adb/hydra/token），保存到备忘录或浏览器书签。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 03</span>
+                <h3 class="card-title" data-i18n="g.l3t">重启并验证网页端</h3>
+                <p class="card-body" data-i18n="g.l3b">重启设备后，用浏览器打开已保存的地址，确认应用列表、Root 授权与模块启停控制均可正常读取与生效。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 04</span>
+                <h3 class="card-title" data-i18n="g.l4t">卸载管理器 APK</h3>
+                <p class="card-body" data-i18n="g.l4b">确认独立控制台正常工作后即可卸载管理器 APK。之后应用扫描器与包名检测将完全找不到任何管理器痕迹。</p>
+              </article>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span class="cmd-title" data-i18n="g.cmdUltTitle">无管理器模式本地控制台地址格式（支持手机浏览器添加至桌面 PWA）</span>
+                <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="http://127.0.0.1:38214/" data-i18n="common.copy">复制</button>
+              </div>
+              <pre class="cmd-pre mono">http://127.0.0.1:38214/   # 打开后粘贴 /data/adb/hydra/token 中的 32 位访问密钥</pre>
+            </div>
+          </div>
+
+          <!-- Sub-tab 4: SuSFS LKM -->
+          <div class="guide-panel" id="guide-susfs">
+            <div class="guide-grid">
+              <article class="card">
+                <span class="step-num">STEP 01</span>
+                <h3 class="card-title" data-i18n="g.s1t">全 8 路 SuSFS LKM 同步内置</h3>
+                <p class="card-body" data-i18n="g.s1b">已同步 KernelSU-Next 上游最新 dev 分支（233dc619bd），CI 同步产出 android12-5.10 至 android17-6.18 的 susfs_guard_lkm.ko。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 02</span>
+                <h3 class="card-title" data-i18n="g.s2t">设置页安全卡片一键加载</h3>
+                <p class="card-body" data-i18n="g.s2b">仅限 GKI 2.0 内核设备：前往「设置 → 安全卡片 → SuSFS 守护模块」，可手动加载、热卸载或开启开机自动加载，自动匹配当前 KMI。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 03</span>
+                <h3 class="card-title" data-i18n="g.s3t">配合 ksud 检查内核特性状态</h3>
+                <p class="card-body" data-i18n="g.s3b">升级到最新构建后，可通过 ksud feature list 查看 su_compat、kernel_umount、shell_su_adb_only、hydra_uname 与 hydra_pathhide 状态。</p>
+              </article>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span class="cmd-title" data-i18n="g.cmdSusfsTitle">内核特性与驱动状态诊断命令</span>
+                <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="su -c 'ksud feature list'&#10;su -c 'uname -r; head -n 1 /proc/version'" data-i18n="common.copy">复制</button>
+              </div>
+              <pre class="cmd-pre mono">su -c 'ksud feature list'
+su -c 'uname -r; head -n 1 /proc/version'</pre>
+            </div>
+          </div>
+
+          <!-- Sub-tab 5: Build & Rescue -->
+          <div class="guide-panel" id="guide-build">
+            <div class="guide-grid">
+              <article class="card">
+                <span class="step-num">STEP 01</span>
+                <h3 class="card-title" data-i18n="g.b1t">本地克隆源码构建管理器</h3>
+                <p class="card-body" data-i18n="g.b1b">拉取 HydraKernelo/HydraSU 的 dev 分支即可通过 Gradle 构建 APK；全 8 路 .ko 驱动与 ksud 二进制推荐使用仓库自带 GitHub Actions 自动编译。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 02</span>
+                <h3 class="card-title" data-i18n="g.b2t">模块异常与音量上键救砖</h3>
+                <p class="card-body" data-i18n="g.b2b">若因冲突模块导致无法开机，在开机阶段连续触发安全模式按键或音量上键救砖策略可自动禁用全部模块；已集成上游 fastbootd 音量上键救援支持。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 03</span>
+                <h3 class="card-title" data-i18n="g.b3t">恢复原厂镜像兜底</h3>
+                <p class="card-body" data-i18n="g.b3b">因为纯 LKM 模式不篡改内核源码树与 system 分区，随时通过 Fastboot 刷回此前备份的原厂 boot / init_boot 即可 100% 还原官方系统。</p>
+              </article>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span class="cmd-title" data-i18n="g.cmdBuildTitle">源码构建指令</span>
+                <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="git clone https://github.com/HydraKernelo/HydraSU.git&#10;cd HydraSU&#10;git checkout dev&#10;cd manager &amp;&amp; ./gradlew :app:assembleRelease" data-i18n="common.copy">复制</button>
+              </div>
+              <pre class="cmd-pre mono">git clone https://github.com/HydraKernelo/HydraSU.git
+cd HydraSU
+git checkout dev
+cd manager &amp;&amp; ./gradlew :app:assembleRelease</pre>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 3: AUTHORS ==================== -->
+    <div class="view-panel" id="view-authors" data-panel="authors">
+      <section class="section-first">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="auth.kicker">Maintainers &amp; Project</span>
+            <h2 class="section-title" data-i18n="auth.title">项目作者与维护团队</h2>
+            <p class="section-desc" data-i18n="auth.desc">HydraSU 由 HydraKernelo 与青凤联合维护，坚持纯 LKM 低侵入、隐匿边界透明与永久开源免费。</p>
+          </div>
+
+          <div class="grid-4" style="margin-bottom: 24px;">
+            <div class="stat-card">
+              <span class="stat-value mono" id="stat-stars">1</span>
+              <span class="stat-label" data-i18n="auth.statStars">GitHub Stars</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value mono" id="stat-forks">0</span>
+              <span class="stat-label" data-i18n="auth.statForks">GitHub Forks</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value mono" id="stat-release">v2.08</span>
+              <span class="stat-label" data-i18n="auth.statRelease">当前稳定版</span>
+            </div>
+            <div class="stat-card">
+              <span class="stat-value mono">8 KMI</span>
+              <span class="stat-label" data-i18n="auth.statKmi">GKI 5.10 – 6.18 全覆盖</span>
+            </div>
+          </div>
+
+          <div class="grid-2">
+            <article class="card">
+              <div class="person-head">
+                <div class="avatar-frame">
+                  <img src="./assets/avatars/hydra_avatar.jpg" alt="HydraKernelo" width="48" height="48">
+                </div>
+                <div class="person-meta">
+                  <span class="person-name">HydraKernelo</span>
+                  <span class="person-role" data-i18n="auth.r1">HydraSU 发起人 · 核心维护者</span>
+                </div>
+              </div>
+              <p class="card-body" data-i18n="auth.b1">负责 HydraSU 整体架构设计、LKM 内核隐匿特征开发（hydra_uname / hydra_pathhide / 安全的 ksu_patch_text 写入）、寄生与独立控制台协议，以及 CI 自动化发布。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://github.com/HydraKernelo" target="_blank" rel="noopener noreferrer">GitHub</a>
+                <a class="btn btn-secondary btn-sm" href="https://t.me/hydrasuzzz" target="_blank" rel="noopener noreferrer">Telegram @hydrasuzzz</a>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="person-head">
+                <div class="avatar-frame">
+                  <img src="./assets/avatars/hydra_friend_6.jpg" alt="青凤" width="48" height="48">
+                </div>
+                <div class="person-meta">
+                  <span class="person-name">青凤</span>
+                  <span class="person-role" data-i18n="auth.r2">HydraKernel 核心维护者</span>
+                </div>
+              </div>
+              <p class="card-body" data-i18n="auth.b2">深度参与 HydraSU 内核适配、隐匿机制演进验证、不同高版本与多厂商 GKI 2.0 机型实测回归，协同维护日常迭代与社区反馈处理。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://github.com/HydraKernelo/HydraSU" target="_blank" rel="noopener noreferrer">HydraSU Repo</a>
+                <a class="btn btn-secondary btn-sm" href="https://t.me/hydrasuzzz" target="_blank" rel="noopener noreferrer" data-i18n="auth.joinTg">加入频道</a>
+              </div>
+            </article>
+          </div>
+
+          <h3 class="group-label" data-i18n="auth.philHeading">工程准则与坚持</h3>
+          <div class="grid-3" style="margin-bottom: 24px;">
+            <article class="card">
+              <h3 class="card-title" data-i18n="auth.p1t">坚持纯 LKM 低侵入</h3>
+              <p class="card-body" data-i18n="auth.p1b">绝不强迫用户更换第三方内核。所有隐匿与扩展控制能力尽可能收敛于 .ko 内核模块，出问题随时还原原厂 boot。</p>
+            </article>
+            <article class="card">
+              <h3 class="card-title" data-i18n="auth.p2t">代码与签名透明可验</h3>
+              <p class="card-body" data-i18n="auth.p2b">全部源码与构建工作流公开在 GitHub，固定公开 APK 签名 SHA-256 指纹与安全规范，任何分支改写皆可复现追踪。</p>
+            </article>
+            <article class="card">
+              <h3 class="card-title" data-i18n="auth.p3t">永远免费无广告</h3>
+              <p class="card-body" data-i18n="auth.p3b">基于 KernelSU-Next 遵循 GPL-3.0 协议开源，不植入商业广告、不收集遥测数据，欢迎提 Issue 或点 Star 支持。</p>
+            </article>
+          </div>
+
+          <div class="star-callout">
+            <div class="star-callout-inner">
+              <div class="star-callout-copy">
+                <h3 class="card-title" data-i18n="star.title">喜欢 HydraSU 吗，欢迎去 GitHub 点一颗 Star</h3>
+                <p class="card-body" data-i18n="star.desc">你的每一颗 Star 都是开源维护团队持续适配新内核、完善独立控制台和强化 LKM 隐匿矩阵的最大动力。</p>
+              </div>
+              <div class="btn-group" style="margin-top: 0;">
+                <a class="btn btn-primary" href="https://github.com/HydraKernelo/HydraSU" target="_blank" rel="noopener noreferrer">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                  <span data-i18n="star.cta">前往 GitHub 点 Star</span>
+                </a>
+                <a class="btn btn-secondary" href="https://github.com/HydraKernelo/HydraSU/issues" target="_blank" rel="noopener noreferrer" data-i18n="star.issue">反馈建议与机型</a>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 4: THANKS / CREDITS ==================== -->
+    <div class="view-panel" id="view-thanks" data-panel="thanks">
+      <section class="section-first">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="thk.kicker">Credits &amp; Acknowledgements</span>
+            <h2 class="section-title" data-i18n="thk.title">特别鸣谢与开源致敬</h2>
+            <p class="section-desc" data-i18n="thk.desc">HydraSU 的诞生与演进离不开上游开源基座、路径与浏览器方案作者，以及默默帮忙测砖排错的群友与社区朋友。</p>
+          </div>
+
+          <h3 class="group-label" data-i18n="thk.g1">上游项目与核心技术参考</h3>
+          <div class="grid-2">
+            <article class="card">
+              <div class="dl-top">
+                <span class="dl-type">Upstream Kernel Root</span>
+                <span class="dl-size">tiann</span>
+              </div>
+              <h3 class="card-title">KernelSU</h3>
+              <p class="card-body" data-i18n="thk.ksu">原版内核级 Android Root 方案，奠定了 LKM 模式、Allowlist 架构、App Profile 与现代 Supercall UAPI 设计基础。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://github.com/tiann/KernelSU" target="_blank" rel="noopener noreferrer">GitHub</a>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="dl-top">
+                <span class="dl-type">Project Base</span>
+                <span class="dl-size">rifsxd &amp; Contributors</span>
+              </div>
+              <h3 class="card-title">KernelSU-Next</h3>
+              <p class="card-body" data-i18n="thk.ksun">HydraSU 的直接上游基座，提供现代化的管理器界面、8 路 GKI DDK 编译链、SuSFS LKM 集成与持续安全加固。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://github.com/KernelSU-Next/KernelSU-Next" target="_blank" rel="noopener noreferrer">GitHub</a>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="dl-top">
+                <span class="dl-type">Path Hiding Reference</span>
+                <span class="dl-size">LyraVoid</span>
+              </div>
+              <h3 class="card-title">FolkPatch</h3>
+              <p class="card-body" data-i18n="thk.folk">为 HydraSU 的系统调用层路径屏蔽与目录项过滤（pathhide）实现思路提供关键参考与灵感启发。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://github.com/LyraVoid/FolkPatch" target="_blank" rel="noopener noreferrer">GitHub</a>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="dl-top">
+                <span class="dl-type">Web Console Reference</span>
+                <span class="dl-size">Community</span>
+              </div>
+              <h3 class="card-title">7kimi</h3>
+              <p class="card-body" data-i18n="thk.7kimi">感谢 7kimi 在本地浏览器控制台交互与移动端无管理器操作架构方面提供宝贵思路参考。</p>
+            </article>
+          </div>
+
+          <h3 class="group-label" data-i18n="thk.g2">QQ 群友与核心测试伙伴（按加入顺序）</h3>
+          <div class="grid-3">
+            <article class="card">
+              <div class="person-head">
+                <div class="avatar-frame">
+                  <img src="./assets/avatars/hydra_friend_1.jpg" alt="happy" width="48" height="48">
+                </div>
+                <div class="person-meta">
+                  <span class="person-name">happy</span>
+                  <span class="person-role" data-i18n="thk.testerRole">社区核心测试伙伴</span>
+                </div>
+              </div>
+              <p class="card-body" data-i18n="thk.f1">长期参与早期 LKM 与界面版本实测反馈，帮助定位多款机型兼容细节。</p>
+            </article>
+
+            <article class="card">
+              <div class="person-head">
+                <div class="avatar-frame">
+                  <img src="./assets/avatars/hydra_friend_2.jpg" alt="我的错" width="48" height="48">
+                </div>
+                <div class="person-meta">
+                  <span class="person-name">我的错</span>
+                  <span class="person-role" data-i18n="thk.testerRole">社区核心测试伙伴</span>
+                </div>
+              </div>
+              <p class="card-body" data-i18n="thk.f2">积极提供环境检测样本与真机日志，协助打磨隐匿体检与清痕逻辑。</p>
+            </article>
+
+            <article class="card">
+              <div class="person-head">
+                <div class="avatar-frame">
+                  <img src="./assets/avatars/hydra_friend_3.jpg" alt="晚雾渡星河" width="48" height="48">
+                </div>
+                <div class="person-meta">
+                  <span class="person-name">晚雾渡星河</span>
+                  <span class="person-role" data-i18n="thk.testerRole">社区核心测试伙伴</span>
+                </div>
+              </div>
+              <p class="card-body" data-i18n="thk.f3">在日常迭代中持续跟进功能可用性与浏览器控制台多端适配验证。</p>
+            </article>
+
+            <article class="card">
+              <div class="person-head">
+                <div class="avatar-frame">
+                  <img src="./assets/avatars/hydra_friend_4.jpg" alt="沐神" width="48" height="48">
+                </div>
+                <div class="person-meta">
+                  <span class="person-name">沐神</span>
+                  <span class="person-role" data-i18n="thk.testerRole">社区核心测试伙伴</span>
+                </div>
+              </div>
+              <p class="card-body" data-i18n="thk.f4">多次提供高版本 GKI 内核压测验证，及时发现并反馈边界异常。</p>
+            </article>
+
+            <article class="card">
+              <div class="person-head">
+                <div class="avatar-frame">
+                  <img src="./assets/avatars/hydra_friend_5.jpg" alt="爱吃肉的棒男孩" width="48" height="48">
+                </div>
+                <div class="person-meta">
+                  <span class="person-name">爱吃肉的棒男孩</span>
+                  <span class="person-role" data-i18n="thk.testerRole">社区核心测试伙伴</span>
+                </div>
+              </div>
+              <p class="card-body" data-i18n="thk.f5">持续协助验证模块管理、伪装切换与实际使用体验优化。</p>
+            </article>
+          </div>
+
+          <h3 class="group-label" data-i18n="thk.g3">域名与基础设施支持</h3>
+          <div class="grid-2">
+            <article class="card">
+              <div class="dl-top">
+                <span class="dl-type">Domain Infrastructure</span>
+                <span class="dl-size mono">hydrasu.bot.cd</span>
+              </div>
+              <h3 class="card-title" data-i18n="thk.dnsheTitle">DNSHE 项目域名支持</h3>
+              <p class="card-body" data-i18n="thk.dnsheBody">感谢 DNSHE 为本项目提供 bot.cd 二级域名（hydrasu.bot.cd），使 HydraSU 官方网站与文档拥有稳定易记的独立入口。</p>
+            </article>
+
+            <article class="card">
+              <div class="dl-top">
+                <span class="dl-type">Open Source Community</span>
+                <span class="dl-size">GPL-3.0</span>
+              </div>
+              <h3 class="card-title" data-i18n="thk.usersTitle">每一位点 Star 与提反馈的用户</h3>
+              <p class="card-body" data-i18n="thk.usersBody">每一份崩溃日志抓取、兼容机型上报以及对 HydraSU 点下的 Star，都在帮助这套方案变得更稳健可靠。</p>
+              <div class="person-actions">
+                <a class="btn btn-primary btn-sm" href="https://github.com/HydraKernelo/HydraSU" target="_blank" rel="noopener noreferrer" data-i18n="star.cta">前往 GitHub 点 Star</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== VIEW 5: DONATE / SUPPORT ==================== -->
+    <div class="view-panel" id="view-donate" data-panel="donate">
+      <section class="section-first">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="don.kicker">Support &amp; Sponsorship</span>
+            <h2 class="section-title" data-i18n="don.title">支持与捐赠</h2>
+            <p class="section-desc" data-i18n="don.desc">HydraSU 坚持永久免费、无广告与 GPL-3.0 开源。支持项目最直接的方式，就是在 GitHub 上为我们点亮一颗 Star 并分享给需要的朋友。</p>
+          </div>
+
+          <div class="star-callout" style="margin-bottom: 24px;">
+            <div class="star-callout-inner">
+              <div class="star-callout-copy">
+                <span class="meta-tag" style="width:fit-content;" data-i18n="don.freeBadge">零成本支持 · 最重要</span>
+                <h3 class="card-title" style="font-size:20px;" data-i18n="don.starTitle">给 HydraSU 点一颗 GitHub Star</h3>
+                <p class="card-body" data-i18n="don.starDesc">我们不设置会员付费墙，也不会把核心隐匿能力锁进收费版本。你在 GitHub 点击 Star，就能让更多 GKI 开发者与用户看到 HydraSU，也会直接鼓舞维护者继续更新。</p>
+              </div>
+              <div class="btn-group" style="margin-top:0;">
+                <a class="btn btn-primary" href="https://github.com/HydraKernelo/HydraSU" target="_blank" rel="noopener noreferrer">
+                  <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true">
+                    <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"></polygon>
+                  </svg>
+                  <span data-i18n="don.starNow">立即前往 GitHub 点 Star</span>
+                </a>
+                <button type="button" class="btn btn-secondary copy-btn" data-copy="https://hydrasu.bot.cd/" data-i18n="don.shareUrl">复制官网链接分享</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="grid-2" style="margin-bottom: 24px;">
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"></path>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="don.noteTitle">关于 HydraSU 团队直接赞助说明</h3>
+              <p class="card-body" data-i18n="don.noteBody">HydraSU 当前未在网页公开挂载个人收款码，避免任何第三方仿冒或欺诈风险。若你希望以测试机型出借、网络加速节点或资金方式赞助开发，请通过官方 Telegram 频道与维护者确认后再进行。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://t.me/hydrasuzzz" target="_blank" rel="noopener noreferrer" data-i18n="don.contactTg">前往 Telegram @hydrasuzzz</a>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="card-icon">
+                <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
+                  <path d="m18 16 4-4-4-4"></path>
+                  <path d="m6 8-4 4 4 4"></path>
+                  <path d="m14.5 4-5 16"></path>
+                </svg>
+              </div>
+              <h3 class="card-title" data-i18n="don.contribTitle">用代码、实测或文档支持项目</h3>
+              <p class="card-body" data-i18n="don.contribBody">欢迎向 HydraKernelo/HydraSU 提交 Pull Request 修复兼容问题、补全多语言翻译，或在 GitHub Issues 提交带有内核版本与 ksud 日志的问题报告。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://github.com/HydraKernelo/HydraSU/pulls" target="_blank" rel="noopener noreferrer">Pull Requests</a>
+                <a class="btn btn-secondary btn-sm" href="https://github.com/HydraKernelo/HydraSU/issues" target="_blank" rel="noopener noreferrer">Issues</a>
+              </div>
+            </article>
+          </div>
+
+          <h3 class="group-label" data-i18n="don.upstreamHeading">同时欢迎支持上游开源作者</h3>
+          <div class="grid-2">
+            <article class="card">
+              <div class="dl-top">
+                <span class="dl-type">KernelSU Author</span>
+                <span class="dl-size">tiann (Weishu)</span>
+              </div>
+              <h3 class="card-title">Weishu Patreon</h3>
+              <p class="card-body" data-i18n="don.u1">支持原版 KernelSU 作者长期维护内核底层与跨版本 GKI 生态。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://www.patreon.com/weishu" target="_blank" rel="noopener noreferrer" data-i18n="don.visitSponsor">前往赞助页</a>
+              </div>
+            </article>
+
+            <article class="card">
+              <div class="dl-top">
+                <span class="dl-type">KernelSU-Next</span>
+                <span class="dl-size">rifsxd &amp; Maintainers</span>
+              </div>
+              <h3 class="card-title">KernelSU-Next Sponsors</h3>
+              <p class="card-body" data-i18n="don.u2">支持 KernelSU-Next 上游核心开发与前端、后端维护团队。</p>
+              <div class="person-actions">
+                <a class="btn btn-secondary btn-sm" href="https://github.com/KernelSU-Next/KernelSU-Next/tree/dev?tab=readme-ov-file#-donations" target="_blank" rel="noopener noreferrer" data-i18n="don.visitSponsor">前往赞助页</a>
+                <a class="btn btn-secondary btn-sm" href="https://github.com/sponsors/fatalcoder524" target="_blank" rel="noopener noreferrer">fatalcoder524</a>
+                <a class="btn btn-secondary btn-sm" href="https://github.com/sponsors/pershoot" target="_blank" rel="noopener noreferrer">pershoot</a>
+              </div>
+            </article>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container footer-inner">
+      <div>
+        <span data-i18n="footer.copy">HydraSU Project · hydrasu.bot.cd (DNSHE) · 基于 GPL-3.0 协议开源 · 欢迎 GitHub 点 Star 支持</span>
+      </div>
+      <div class="footer-links">
+        <a href="https://github.com/HydraKernelo/HydraSU" target="_blank" rel="noopener noreferrer">GitHub Star</a>
+        <a href="https://github.com/HydraKernelo/HydraSU/releases" target="_blank" rel="noopener noreferrer">Releases</a>
+        <a href="https://t.me/hydrasuzzz" target="_blank" rel="noopener noreferrer">Telegram</a>
+        <a href="#guide" data-goto-view="guide" data-i18n="nav.guide">部署教程</a>
+        <a href="#donate" data-goto-view="donate" data-i18n="nav.donate">捐赠</a>
+      </div>
+    </div>
+  </footer>
+
+  <script src="./app.js?v=209"></script>
+</body>
+</html>
