@@ -1,99 +1,134 @@
-# HydraSU 🐍
+# HydraSU
 
-**基于 KernelSU-Next 的自研 root 管理器** —— LKM 全 KMI、浏览器寄生控制台、极致隐藏（无管理器模式）、深度隐匿。
+基于 KernelSU-Next 的纯 LKM 内核级 Root 管理器，聚焦 0 秒内核隐匿、无管理器浏览器控制台、全 8 路 GKI 2.0 KMI 覆盖与原生液态玻璃界面。
 
-> 免费 · 开源 · 无广告 · 遵循 GPL-3.0 · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz)
+[官方网站](https://hydrakernelo.github.io/HydraSU/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
 
----
-
-## ✨ 特性
-
-### 🦾 Root 能力（LKM 模式，不换内核）
-- **全 KMI 覆盖**：GKI 2.0 内核 5.10 ~ 6.18（android12 ~ android17），每条 KMI 独立编译 `.ko`
-- 修补 boot 即刷即用，管理器内置对应 KMI 的内核模块，修补时自动匹配
-- 证书信任链：管理器签名即凭证，无需担心包名变动
-
-### 🔥 极致隐藏 · 无管理器模式（v2.0 新增）
-- 设置页一键开启，**自动刷入两个内置模块**：
-  - **AutoStart** —— 开机自检，静默接管本地服务（含 MIUI 冻结豁免）
-  - **独立控制台** —— 自带全功能 busybox 的 HTTP 服务，不依赖管理器
-- 刷入后删除管理器 App：桌面、应用列表、包名扫描全面消失
-- 任意浏览器访问 `http://127.0.0.1:38214/`，输入 Token 即可管理 root：
-  **授权 / 模块 / 日志 / 终端** 全功能不缩水
-- Token 持久化于 `/data/adb/hydra/token`，重装、重启不漂移
-- 与「寄生工作台」互斥，二者不可同时开启
-
-### 🕶️ 深度隐匿
-- **模块自隐藏**：`/proc/modules`、`lsmod`、`/sys/module/kernelsu` 全部无痕
-- **内核名伪装**：可自定义 `uname -r` 显示内容，或按内核版本自动生成标准命名（配置驱动，双向实时切换）
-- **路径隐藏**：`/data/adb` 对无权限应用返回 ENOENT + 目录列表过滤（移植自 FolkPatch 的 syscall 钩子手法）
-- **dmesg 静默**：驱动日志标签中性化 + info 级全静默
-- **应用伪装**：一键切换「系统更新」外观 / 隐藏桌面图标
-
-### 🌐 寄生控制台（浏览器管理）
-- 管理器内启动本地服务（`127.0.0.1:38214`，Token 路径鉴权）
-- 手机浏览器打开即得完整管理台：**状态 / 超级用户 / 模块 / 日志 / 关于**
-- 超级用户页：真实应用图标 + 应用名/包名双搜索 + 点击立即授权生效
-- 模块管理：刷入 zip / 启停 / 执行 action.sh / 卸载
-- 开关即插即用：关闭后服务立即停止（自启与保活拉起均被拦截）
-
-### 🧩 模块生态
-- 完整支持 KernelSU 模块格式（Magic Mount）
-- 模块图标 / action.sh / webroot 均原生支持
+> 当前正式版本：`v2.08`（`versionCode: 40208`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
 
 ---
 
-## 📲 安装
+## 核心特性
 
-1. 在 [Releases](../../releases) 下载管理器 APK 并安装
-2. 管理器 → 安装 → 修补 boot 镜像（自动内嵌对应 KMI 的内核模块）→ 刷入 → 重启
-3. 打开管理器，看到「已 root」即完成
+### 纯 LKM 全 KMI 覆盖（不换内核）
+- **全 8 路 GKI 2.0 支持**：完整覆盖 `5.10 ~ 6.18`（`android12` ~ `android17`），每条 KMI 独立编译 `.ko` 并内嵌于管理器 APK，修补 boot 时自动匹配当前设备内核。
+- **全量内核模块归档**：每次正式 Release 同步提供全部 8 路 KMI 的独立 `.ko` 压缩包，便于手动注入与调试。
+- **证书信任链校验**：管理器签名即内核凭证，不依赖固定包名，配合外观伪装或重命名仍可正常授权。
 
-> 首次开启「隐藏内核名字」时会提示安装 SELinux 修复模块（放行内核读取配置），点确认后重启生效。
-
----
-
-## 🌐 两种浏览器管理模式
-
-| | 寄生工作台 | 极致隐藏 |
+| Android 版本 | 内核分支 KMI | 支持状态 |
 |---|---|---|
-| 管理器 App | 保留 | **删除** |
-| 服务提供方 | 管理器进程内服务 | 独立控制台模块（自带 busybox） |
-| 桌面痕迹 | 有（可配合隐藏图标） | 无 |
-| 适用场景 | 日常使用 | 交机 / 检测 / 极致隐蔽 |
+| Android 12 | `android12-5.10` | 内嵌 + Release `.ko` |
+| Android 13 | `android13-5.10` | 内嵌 + Release `.ko` |
+| Android 13 | `android13-5.15` | 内嵌 + Release `.ko` |
+| Android 14 | `android14-5.15` | 内嵌 + Release `.ko` |
+| Android 14 | `android14-6.1` | 内嵌 + Release `.ko` |
+| Android 15 | `android15-6.6` | 内嵌 + Release `.ko` |
+| Android 16 | `android16-6.12` | 内嵌 + Release `.ko` |
+| Android 17 | `android17-6.18` | 内嵌 + Release `.ko` |
 
-- **寄生工作台**：设置 → 寄生工作台开启 → 复制完整地址 → 浏览器打开，支持 PWA 添加到主屏幕
-- **极致隐藏**：设置 → 极致隐藏开启 → 确认自动刷入双模块 → 重启 → 回设置页复制「控制台访问密钥」→ 卸载管理器 → 浏览器访问 `127.0.0.1:38214`
+### 0 秒内核级实时隐匿（v2.06–v2.08）
+- **原生 ioctl 毫秒级热切换**：内置 `hydra_uname`（Feature ID `10004`）与 `hydra_pathhide`（Feature ID `10005`）内核通信接口，界面开关与内核隐匿状态即时同步，无需重启即可双向切换。
+- **ARM64 `/proc/version` 安全原位同步**：内核侧基于 fixmap 分页的 `ksu_patch_text` 机制写入伪装版本串，并完整保留原始 `linux_banner`，避免 `.rodata` 只读页写崩溃。
+- **内核直读配置，彻底免装 SELinux Fix**：`v2.06+` 起通过内核 `ksu_cred` 直接读取 `/data/adb/hydra/` 持久化配置，不再依赖额外的 `SELinux Fix` 修复模块。
+- **内核模块自隐藏**：对 `/proc/modules`、`lsmod` 与 `/sys/module/kernelsu` 隐藏模块痕迹。
+- **路径隐藏**：对无权限进程屏蔽 `/data/adb`（返回 `ENOENT` 并过滤目录列表，移植自 FolkPatch 的 syscall 钩子思路）。
+- **dmesg 零指纹静默**：内核驱动日志标签中性化并抑制 info 级冗余输出。
+
+### 隐匿体检、清痕与多外观伪装
+- **LKM 能力实时探活**：内核隐匿中心自动检测当前加载驱动是否具备 `hydra_uname` 与 `hydra_pathhide` 能力，遇到旧版 LKM 时直接高亮提示升级。
+- **隐匿体检与一键清痕**：自动检测 ADB / 无线调试、SELinux 状态、`/data/local/tmp` 与 Magisk 残留、TrickyStore / Zygisk 环境，并支持一键清理临时目录残留。
+- **一键「临检静音模式」**：遇到临时检查时一键关闭调试端口、敏感日志与对外暴露项并自动保存状态快照，检查结束后可一键恢复原状。
+- **探测审计与 4 套系统外观伪装**：支持 `sulog` / AVC 探测记录排查，并提供「系统更新 / 日历 / 计算器 / 笔记」4 套桌面伪装及隐藏桌面图标能力。
+
+### 双模式浏览器控制台
+- **寄生工作台**：在管理器进程内托管 `http://127.0.0.1:38214/` 本地控制台（Token 路径鉴权，支持 PWA 添加至主屏），完整提供状态概览、超级用户授权、模块管理与日志查看；开关关闭后即刻停服并拦截自启拉起。
+- **极致隐藏 · 无管理器模式**：设置页 4 步向导一键自动刷入 `AutoStart v2.5`（含 MIUI 冻结豁免与双模式互斥仲裁）与 `Standalone Console v3.2`（自带独立 busybox HTTP 服务）；重启并复制持久化密钥（`/data/adb/hydra/token`）后即可彻底卸载管理器 App，从桌面、应用列表与包名扫描中全面消失，直接通过任意浏览器管理 Root。
+- 二者在系统层互斥，避免端口与服务抢占冲突。
+
+### 原生液态玻璃界面与多源更新检测
+- **原生液态玻璃 UI**：基于 Jetpack Compose 与 Android AGSL 着色器实现原生折射液态玻璃视觉效果，支持浅色、暗色与 AMOLED 纯黑主题。
+- **主页 LKM 与多源 APK 更新检测**：主页自动对比当前运行的 LKM 版本与 APK 内置版本，落后时直接提示刷入新版 LKM；内置 GitHub API、镜像代理（`gh-proxy.com` / `ghfast.top`）及 jsDelivr 多源更新检查，优化国内网络可用性。
+
+### 模块生态兼容
+- 原生支持标准 KernelSU Magic Mount 模块格式，完整兼容模块图标、`action.sh` 与 WebUI。
 
 ---
 
-## 🔨 从源码构建
+## 安装与升级指南
+
+### 首次安装
+1. 前往 [官方网站](https://hydrakernelo.github.io/HydraSU/) 或 [Releases](https://github.com/HydraKernelo/HydraSU/releases) 下载最新版管理器 APK 并安装。
+2. 打开管理器 → **安装** → 选择待修补的 `boot` 或 `init_boot` 镜像（自动匹配并内嵌对应 KMI 的 LKM）→ 刷入镜像并重启设备。
+3. 重启后打开管理器，确认主页显示正常版本与运行状态。
+
+### 从旧版升级（重要）
+- 从 `v2.06` 或更早版本升级到 `v2.08` 时，覆盖安装新版 APK 后，**必须在管理器「主页 → 更新 / 安装 → 直接安装」重新刷入新版 LKM 并重启一次**，才能激活 0 秒原生 `hydra_uname` 与 `hydra_pathhide` 内核驱动能力。
+- **`v2.06` 及以上版本已彻底移除对 `SELinux Fix` 模块的依赖**，升级后无需安装或保留旧版修复模块。
+
+---
+
+## 两种浏览器管理模式对比
+
+| 对比项 | 寄生工作台 | 极致隐藏（无管理器模式） |
+|---|---|---|
+| 管理器 App | 保留 | 可彻底卸载删除 |
+| 服务提供方 | 管理器进程内本地服务 | 独立控制台模块（自带 busybox HTTP） |
+| 桌面与包名痕迹 | 保留（可配合隐藏桌面图标） | 无应用列表与包名扫描痕迹 |
+| 核心组件 | 管理器内置服务 | `AutoStart v2.5` + `Standalone Console v3.2` |
+| 适用场景 | 日常高频使用 | 交机、强包名扫描与极致隐蔽场景 |
+
+- **开启寄生工作台**：设置 → 开启「寄生工作台」→ 复制完整 Token 访问地址 → 在浏览器打开或添加至主屏幕。
+- **开启极致隐藏**：设置 → 进入「极致隐藏」4 步向导 → 自动刷入双模块并重启 → 回到向导复制持久化访问密钥（`/data/adb/hydra/token`）→ 按需卸载管理器 App → 浏览器访问 `http://127.0.0.1:38214/`。
+
+---
+
+## 官方签名校验
+
+官方发布的 APK 固定采用以下签名配置，建议在安装或替换前校验签名指纹：
+
+- **签名方案**：APK Signature Scheme v1 + v2（v3 关闭）
+- **签名大小**：`0x307`
+- **证书 SHA-256**：`5fab9586f7ec077701103949ecb4c24819e3f9e5648e9d5b54600069fa9292b7`
+
+---
+
+## 从源码构建
 
 ```bash
 git clone https://github.com/HydraKernelo/HydraSU.git
 cd HydraSU
 git checkout dev
-# Android Studio 或命令行：
+# Android Studio 或命令行构建管理器 APK：
 ./gradlew :manager:app:assembleRelease
 ```
 
-内核模块（全 KMI）由 GitHub Actions 自动构建（Build Manager CI）。
+全 8 路 KMI 内核模块（`.ko`）与正式发布构建由 GitHub Actions（`Build Manager CI`）自动完成。
 
 ---
 
-## 🙏 致谢
+## 演进路线
 
-| 项目 | 致谢 |
+下一阶段重点围绕三项工作推进（详细排期与技术方案见 [ROADMAP.md](ROADMAP.md)）：
+
+1. **`v2.09`**：深度修复寄生工作台与 `Standalone Console` 模块/授权解析、`/modweb/` 路由与 `ksud` 协议兼容问题，并将 HydraSU 自研能力拆分至独立 **`Hydra`** 底部特色功能页。
+2. **`v2.10`**：参考 SukiSU-Ultra 与官方 KernelSU，补充纯 LKM 模式下的 cmdline 伪装、全链路路径隐藏扩展、动态挂载授权同步与自定义 Umount 列表。
+3. **`v2.11`**：液态玻璃高刷渲染优化、一键配置迁移备份与 CI 构建流水线解耦。
+
+---
+
+## 致谢
+
+| 项目 / 贡献者 | 说明 |
 |---|---|
-| [KernelSU](https://github.com/tiann/KernelSU) | tiann —— 原版内核级 root 方案 |
+| [KernelSU](https://github.com/tiann/KernelSU) | tiann —— 原版内核级 Root 方案 |
 | [KernelSU-Next](https://github.com/KernelSU-Next/KernelSU-Next) | rifsxd 及社区 —— Next 分支基座 |
 | [FolkPatch](https://github.com/LyraVoid/FolkPatch) | 路径隐藏实现参考 |
-| HydraKernelo | HydraSU 维护者（与 青凤） |
-| QQ 群友 | happy / 我的错 / 晚雾渡星河 / 沐神 / 爱吃肉的棒男孩 |
-还有7kimi的浏览器控制参考
+| `7kimi` | 浏览器控制方案参考 |
+| `HydraKernelo` | HydraSU 维护者（与 `青凤`） |
+| QQ 群友 | `happy` / `我的错` / `晚雾渡星河` / `沐神` / `爱吃肉的棒男孩` |
 
 ---
 
-## 📄 许可证
+## 许可证
 
 [GPL-3.0](LICENSE) —— HydraSU 为自由软件，基于 KernelSU-Next 修改，遵循同等开源协议。
