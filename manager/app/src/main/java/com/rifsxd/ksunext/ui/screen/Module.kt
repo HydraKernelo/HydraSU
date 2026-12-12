@@ -579,6 +579,7 @@ private fun ModuleList(
     val prefs = context.getSharedPreferences("settings", Context.MODE_PRIVATE)
 
     val developerOptionsEnabled = prefs.getBoolean("enable_developer_options", false)
+    val softRebootAfterModuleFlash = prefs.getBoolean("soft_reboot_after_module_flash", false)
 
     val loadingDialog = rememberLoadingDialog()
     val confirmDialog = rememberConfirmDialog()
@@ -684,7 +685,7 @@ private fun ModuleList(
             duration = SnackbarDuration.Long
         )
         if (result == SnackbarResult.ActionPerformed) {
-            reboot()
+            reboot(if (softRebootAfterModuleFlash) "soft-reboot" else "")
         }
     }
 
@@ -797,7 +798,7 @@ private fun ModuleList(
                                             duration = SnackbarDuration.Long
                                         )
                                         if (result == SnackbarResult.ActionPerformed) {
-                                            reboot()
+                                            reboot(if (softRebootAfterModuleFlash) "soft-reboot" else "")
                                         }
                                     } else {
                                         val message =
@@ -1242,6 +1243,15 @@ fun ModuleItem(
                                 )
                             )
                         }
+                        module.preinitWarning()?.let {
+                            LabelItem(
+                                text = stringResource(it),
+                                style = LabelItemDefaults.style.copy(
+                                    containerColor = MaterialTheme.colorScheme.errorContainer,
+                                    contentColor = MaterialTheme.colorScheme.onErrorContainer
+                                )
+                            )
+                        }
                         if (module.enabled && !module.remove) {
                             if (module.hasWebUi && filterZygiskModules) {
                                 LabelItem(
@@ -1364,7 +1374,7 @@ fun ModuleItem(
                                             val intent = Intent(Intent.ACTION_VIEW, donateUrl.toUri())
                                             ctx.startActivity(intent)
                                         } catch (e: Exception) {
-                                            Toast.makeText(ctx, "Invalid donate url", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(ctx, ctx.getString(R.string.module_invalid_donate_url), Toast.LENGTH_SHORT).show()
                                         }
                                     },
                                     contentPadding = ButtonDefaults.TextButtonContentPadding

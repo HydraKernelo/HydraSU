@@ -12,6 +12,7 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.ArrowBack
+import androidx.compose.material.icons.filled.Animation
 import androidx.compose.material.icons.outlined.Contrast
 import androidx.compose.material.icons.outlined.Translate
 import androidx.compose.material.icons.outlined.ViewCarousel
@@ -222,7 +223,6 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
                 activity?.setNavBarEnabled(checked)
                 enableNavBar = checked
             }
-
             var enableLiquidGlass by rememberSaveable {
                 mutableStateOf(
                     prefs.getBoolean("enable_liquid_glass", true)
@@ -237,6 +237,20 @@ fun CustomizationScreen(navigator: DestinationsNavigator) {
             ) { checked ->
                 activity?.setLiquidGlassEnabled(checked)
                 enableLiquidGlass = checked
+            }
+
+            var enableStartupAnimation by rememberSaveable {
+                mutableStateOf(prefs.getBoolean("enable_startup_animation", true))
+            }
+            SwitchItem(
+                icon = Icons.Filled.Animation,
+                title = stringResource(id = R.string.settings_startup_animation),
+                summary = stringResource(id = R.string.settings_startup_animation_summary),
+                checked = enableStartupAnimation,
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) { checked ->
+                prefs.edit { putBoolean("enable_startup_animation", checked) }
+                enableStartupAnimation = checked
             }
             }
         }

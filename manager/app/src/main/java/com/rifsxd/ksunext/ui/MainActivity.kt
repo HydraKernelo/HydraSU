@@ -133,8 +133,9 @@ fun rememberScrollConnection(
 fun Modifier.horizontalSwipeNavigator(
     currentRoute: String?,
     destinations: List<BottomBarDestination>,
+    isRtl: Boolean,
     onNavigate: (Int) -> Unit
-): Modifier = pointerInput(currentRoute) {
+): Modifier = pointerInput(currentRoute, isRtl) {
 
     var totalDrag = 0f
 
@@ -154,7 +155,7 @@ fun Modifier.horizontalSwipeNavigator(
 
                 if (currentIndex == -1) return@detectHorizontalDragGestures
 
-                if (totalDrag < 0) {
+                if (if (isRtl) totalDrag > 0 else totalDrag < 0) {  
                     val next = (currentIndex + 1)
                         .coerceAtMost(destinations.lastIndex)
                     if (next != currentIndex) onNavigate(next)
@@ -259,6 +260,7 @@ class MainActivity : FragmentActivity() {
         }
 
         val prefsInit = getSharedPreferences("settings", MODE_PRIVATE)
+        val enableStartupAnimation = prefsInit.getBoolean("enable_startup_animation", true)
         val requireBiometric = prefsInit.getBoolean("enable_biometric_lock", false)
 
         if (savedInstanceState != null) {
@@ -286,7 +288,7 @@ class MainActivity : FragmentActivity() {
                         darkTheme = isDarkTheme,
                         modifier = Modifier.liquidBackdropSource(ambientBackdrop),
                     )
-                var showSplash by remember { mutableStateOf(true) }
+                var showSplash by remember { mutableStateOf(enableStartupAnimation) }
                 var splashRotationTarget by remember { mutableStateOf(0f) }
                 val splashRotation by animateFloatAsState(
                     targetValue = splashRotationTarget,
@@ -470,6 +472,8 @@ class MainActivity : FragmentActivity() {
                                     }
 
                                     val haptic = androidx.compose.ui.platform.LocalHapticFeedback.current
+                                    val isRtl = androidx.compose.ui.platform.LocalLayoutDirection.current == androidx.compose.ui.unit.LayoutDirection.Rtl
+                                    val animationDirection = if (isRtl) -1 else 1
 
                                     val hostModifier = Modifier
                                         .padding(innerPadding)
@@ -477,6 +481,7 @@ class MainActivity : FragmentActivity() {
                                         .horizontalSwipeNavigator(
                                             currentRoute = currentRoute,
                                             destinations = visibleDestinations,
+                                            isRtl = isRtl,
                                             onNavigate = {
                                                 haptic.performHapticFeedback(androidx.compose.ui.hapticfeedback.HapticFeedbackType.GestureEnd)
                                                 navigateToIndex(it)
@@ -498,15 +503,15 @@ class MainActivity : FragmentActivity() {
                                                 when {
                                                     // Bottom bar → bottom bar: slide based on index direction
                                                     targetIndex != -1 && initialIndex != -1 -> {
-                                                        val offsetSign = if (targetIndex > initialIndex) 1 else -1
+                                                        val offsetSign = (if (targetIndex > initialIndex) 1 else -1) * animationDirection
                                                         slideInHorizontally(initialOffsetX = { it * offsetSign }, animationSpec = tween(300))
                                                     }
                                                     // Detail page → bottom bar: slide in from left
                                                     targetRoute in bottomBarRoutes && initialRoute !in bottomBarRoutes -> {
-                                                        slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300))
+                                                        slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
                                                     }
                                                     // Bottom bar → detail page: slide in from right
-                                                    else -> slideInHorizontally(initialOffsetX = { it }, animationSpec = tween(300))
+                                                    else -> slideInHorizontally(initialOffsetX = { it * animationDirection }, animationSpec = tween(300))
                                                 }
                                             }
 
@@ -520,15 +525,15 @@ class MainActivity : FragmentActivity() {
                                                 when {
                                                     // Bottom bar → bottom bar: slide out opposite direction
                                                     targetIndex != -1 && initialIndex != -1 -> {
-                                                        val offsetSign = if (targetIndex > initialIndex) -1 else 1
+                                                        val offsetSign = (if (targetIndex > initialIndex) -1 else 1) * animationDirection
                                                         slideOutHorizontally(targetOffsetX = { it * offsetSign }, animationSpec = tween(300))
                                                     }
                                                     // Bottom bar → detail page: slide out to left
                                                     initialRoute in bottomBarRoutes && targetRoute !in bottomBarRoutes -> {
-                                                        slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(300))
+                                                        slideOutHorizontally(targetOffsetX = { -it * animationDirection }, animationSpec = tween(300))
                                                     }
                                                     // Default
-                                                    else -> slideOutHorizontally(targetOffsetX = { -it }, animationSpec = tween(300))
+                                                    else -> slideOutHorizontally(targetOffsetX = { -it * animationDirection }, animationSpec = tween(300))
                                                 }
                                             }
 
@@ -542,14 +547,14 @@ class MainActivity : FragmentActivity() {
                                                 when {
                                                     // Bottom bar → bottom bar pop: mirror of exit
                                                     targetIndex != -1 && initialIndex != -1 -> {
-                                                        val offsetSign = if (targetIndex > initialIndex) 1 else -1
+                                                        val offsetSign = (if (targetIndex > initialIndex) 1 else -1) * animationDirection
                                                         slideInHorizontally(initialOffsetX = { it * offsetSign }, animationSpec = tween(300))
                                                     }
                                                     // Returning from detail → bottom bar: slide in from left
                                                     targetRoute in bottomBarRoutes -> {
-                                                        slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300))
+                                                        slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
                                                     }
-                                                    else -> slideInHorizontally(initialOffsetX = { -it }, animationSpec = tween(300))
+                                                    else -> slideInHorizontally(initialOffsetX = { -it * animationDirection }, animationSpec = tween(300))
                                                 }
                                             }
 
@@ -563,14 +568,14 @@ class MainActivity : FragmentActivity() {
                                                 when {
                                                     // Bottom bar → bottom bar pop
                                                     targetIndex != -1 && initialIndex != -1 -> {
-                                                        val offsetSign = if (targetIndex > initialIndex) -1 else 1
+                                                        val offsetSign = (if (targetIndex > initialIndex) -1 else 1) * animationDirection
                                                         slideOutHorizontally(targetOffsetX = { it * offsetSign }, animationSpec = tween(300))
                                                     }
                                                     // Detail page closing: slide out to right
                                                     initialRoute !in bottomBarRoutes -> {
-                                                        slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300))
+                                                        slideOutHorizontally(targetOffsetX = { it * animationDirection }, animationSpec = tween(300))
                                                     }
-                                                    else -> slideOutHorizontally(targetOffsetX = { it }, animationSpec = tween(300))
+                                                    else -> slideOutHorizontally(targetOffsetX = { it * animationDirection }, animationSpec = tween(300))
                                                 }
                                             }
                                         }
@@ -637,7 +642,7 @@ class MainActivity : FragmentActivity() {
                                             },
                                             onError = {
                                                 isPromptShowing = false
-                                                Toast.makeText(this@MainActivity, "Auth failed: $it", Toast.LENGTH_SHORT).show()
+                                                Toast.makeText(this@MainActivity, getString(R.string.auth_failed, it), Toast.LENGTH_SHORT).show()
                                                 finish()
                                             }
                                         )
@@ -733,4 +738,3 @@ class MainActivity : FragmentActivity() {
         }
     }
 }
-

@@ -6,7 +6,6 @@ use anyhow::{Context, Ok, Result, anyhow, bail};
 use getopts::Options;
 use libc::c_int;
 use log::error;
-#[cfg(unix)]
 use std::os::unix::process::CommandExt;
 use std::path::PathBuf;
 use std::{cmp::Ordering, env, io};
@@ -271,8 +270,7 @@ pub fn root_shell() -> Result<()> {
     let args = exec_args.unwrap_or_else(|| {
         matches
             .opt_str("c")
-            .map(|cmd| vec!["-c".to_string(), cmd])
-            .unwrap_or_default()
+            .map_or_else(Vec::new, |cmd| vec!["-c".to_string(), cmd])
     });
 
     let mut free_idx = 0;
