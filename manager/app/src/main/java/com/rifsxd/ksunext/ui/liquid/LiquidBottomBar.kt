@@ -100,7 +100,7 @@ fun LiquidFloatingBottomBar(
     val density = LocalDensity.current
     val scope = rememberCoroutineScope()
 
-    val itemWidth = 64.dp
+    val itemWidth = if (visibleDestinations.size >= 5) 56.dp else 64.dp
     val itemHeight = 52.dp
     val itemSpacing = 4.dp
     val containerPadding = 6.dp

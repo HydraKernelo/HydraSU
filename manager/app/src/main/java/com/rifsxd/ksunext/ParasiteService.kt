@@ -13,11 +13,11 @@ import android.util.Base64
 import com.topjohnwu.superuser.Shell
 import org.json.JSONArray
 import org.json.JSONObject
-import java.io.BufferedReader
+import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
 import java.io.File
 import java.io.FileOutputStream
-import java.io.InputStreamReader
+import java.io.InputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -130,11 +130,47 @@ class ParasiteService : Service() {
         }
     }
 
+    private fun readHeaderLines(input: InputStream): List<String> {
+        val lines = ArrayList<String>()
+        val lineBuf = ByteArrayOutputStream()
+        while (true) {
+            val b = input.read()
+            if (b == -1) break
+            if (b == '\n'.code) {
+                var s = String(lineBuf.toByteArray(), Charsets.ISO_8859_1)
+                if (s.endsWith("\r")) s = s.substring(0, s.length - 1)
+                lineBuf.reset()
+                if (s.isEmpty()) break
+                lines.add(s)
+                if (lines.size > 128) break
+            } else {
+                lineBuf.write(b)
+                if (lineBuf.size() > 16384) break
+            }
+        }
+        return lines
+    }
+
+    private fun readExactBytes(input: InputStream, len: Int): ByteArray {
+        val out = ByteArrayOutputStream(len.coerceAtLeast(0))
+        val buf = ByteArray(8192)
+        var left = len
+        while (left > 0) {
+            val n = input.read(buf, 0, if (left > buf.size) buf.size else left)
+            if (n < 0) break
+            out.write(buf, 0, n)
+            left -= n
+        }
+        return out.toByteArray()
+    }
+
     private fun handle(s: Socket) {
         try {
             s.setSoTimeout(60000)
-            val reader = BufferedReader(InputStreamReader(s.getInputStream()))
-            val first = reader.readLine() ?: return
+            val input = BufferedInputStream(s.getInputStream(), 65536)
+            val headers = readHeaderLines(input)
+            if (headers.isEmpty()) return
+            val first = headers[0]
             val parts = first.split(" ")
             if (parts.size < 2) return
             val method = parts[0].uppercase()
@@ -143,9 +179,8 @@ class ParasiteService : Service() {
             val query = pathQ.substringAfter("?", "")
             var len = 0L
             var hdrToken = ""
-            while (true) {
-                val h = reader.readLine() ?: break
-                if (h.isEmpty()) break
+            for (i in 1 until headers.size) {
+                val h = headers[i]
                 val lower = h.lowercase()
                 if (lower.startsWith("content-length:")) len = h.substringAfter(":").trim().toLongOrNull() ?: 0L
                 if (lower.startsWith("x-token:")) hdrToken = h.substringAfter(":").trim()
@@ -172,41 +207,42 @@ class ParasiteService : Service() {
                 }
             }
 
-            // 二进制上传（模块刷入）：application/octet-stream 原始字节
+            // 二进制上传（模块刷入）：从同一个 BufferedInputStream 读取原始字节，避免 BufferedReader 吞字节
             if (path == "/api/module/install" && method == "POST") {
-                val f = File(cacheDir, "parasite_upload.zip")
-                FileOutputStream(f).use { fo ->
-                    val buf = ByteArray(65536)
-                    var left = len
-                    while (left > 0) {
-                        val n = s.getInputStream().read(buf, 0, if (left > buf.size) buf.size else left.toInt())
-                        if (n < 0) break
-                        fo.write(buf, 0, n)
-                        left -= n
+                val f = File(cacheDir, "parasite_upload_${System.currentTimeMillis()}.zip")
+                try {
+                    FileOutputStream(f).use { fo ->
+                        val buf = ByteArray(65536)
+                        var left = len
+                        while (left > 0) {
+                            val n = input.read(buf, 0, if (left > buf.size) buf.size else left.toInt())
+                            if (n < 0) break
+                            fo.write(buf, 0, n)
+                            left -= n
+                        }
                     }
+                    val size = f.length()
+                    if (size <= 0L) {
+                        respond(s, 200, "application/json", """{"ok":false,"error":"上传内容为空（0 字节）"}""".toByteArray())
+                        return
+                    }
+                    val r = Shell.cmd("/data/adb/ksu/bin/ksud module install '${f.absolutePath}'").exec()
+                    val ok = r.code == 0
+                    val j = JSONObject().put("ok", ok)
+                        .put("message", if (ok) "安装成功" else "安装失败（exit ${r.code}）")
+                        .put("out", r.out.joinToString("\n"))
+                        .put("err", r.err.joinToString("\n"))
+                    respond(s, 200, "application/json", j.toString().toByteArray())
+                } finally {
+                    try { f.delete() } catch (_: Exception) {}
                 }
-                val r = Shell.cmd("/data/adb/ksu/bin/ksud module install '${f.absolutePath}'").exec()
-                f.delete()
-                val ok = r.code == 0
-                val j = JSONObject().put("ok", ok)
-                    .put("message", if (ok) "安装成功" else "安装失败（exit ${r.code}）")
-                    .put("out", r.out.joinToString("\n"))
-                    .put("err", r.err.joinToString("\n"))
-                respond(s, 200, "application/json", j.toString().toByteArray())
                 return
             }
 
             // 文本 body
             var body = ""
-            if (len > 0 && method == "POST") {
-                val buf = CharArray(len.toInt())
-                var read = 0
-                while (read < len) {
-                    val n = reader.read(buf, read, (len - read).toInt())
-                    if (n < 0) break
-                    read += n
-                }
-                body = String(buf, 0, read)
+            if (len in 1L..2_097_152L && method == "POST") {
+                body = String(readExactBytes(input, len.toInt()), Charsets.UTF_8)
             }
 
             val resp: Triple<Int, String, ByteArray> = when {
@@ -224,6 +260,7 @@ class ParasiteService : Service() {
                     serveText("modbridge.js", "application/javascript; charset=utf-8", prefix)
                 method == "GET" && path == "/a/icons.svg" ->
                     serveText("icons.svg", "image/svg+xml", prefix)
+                method == "GET" && path.startsWith("/modweb/") -> apiModWeb(path)
                 method == "GET" && path == "/api/status" -> apiStatusV3()
                 method == "GET" && path == "/api/apps" -> apiAppsV3()
                 method == "GET" && path == "/api/icon" -> apiModuleIcon(query)
@@ -298,11 +335,29 @@ class ParasiteService : Service() {
 
     private fun json(s: String) = Triple(200, "application/json", s.toByteArray())
 
-    private fun formMap(body: String): Map<String, String> =
-        body.split("&").mapNotNull {
+    private fun formMap(body: String): Map<String, String> {
+        val trimmed = body.trim()
+        if (trimmed.startsWith("{")) {
+            return try {
+                val obj = JSONObject(trimmed)
+                val out = LinkedHashMap<String, String>()
+                val keys = obj.keys()
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    out[k] = obj.opt(k)?.toString() ?: ""
+                }
+                out
+            } catch (_: Exception) {
+                emptyMap()
+            }
+        }
+        return body.split("&").mapNotNull {
             val kv = it.split("=", limit = 2)
-            if (kv.size == 2) URLDecoder.decode(kv[0], "UTF-8") to URLDecoder.decode(kv[1], "UTF-8") else null
+            if (kv.size == 2) {
+                runCatching { URLDecoder.decode(kv[0], "UTF-8") to URLDecoder.decode(kv[1], "UTF-8") }.getOrNull()
+            } else null
         }.toMap()
+    }
 
     private fun queryMap(q: String): Map<String, String> = formMap(q)
 
@@ -351,14 +406,22 @@ class ParasiteService : Service() {
         val pm = packageManager
         val groups = HashMap<Int, JSONArray>()
         val primaries = HashMap<Int, JSONObject>()
+        val allowSet = try { Natives.allowList.toHashSet() } catch (_: Throwable) { emptySet<Int>() }
+        val defaultUmount = try { Natives.isDefaultUmountModules() } catch (_: Throwable) { true }
         val pm2 = pm.getInstalledPackages(PackageManager.GET_META_DATA)
         for (pi in pm2) {
             val pkg = pi.packageName
             if (pkg == packageName) continue
             val ai = pi.applicationInfo ?: continue
             val prof = try { Natives.getAppProfile(pkg, ai.uid) } catch (_: Throwable) { null }
-            val granted = prof?.allowSu == true
-            val configured = prof != null && (prof.allowSu || !prof.rootUseDefault || !prof.nonRootUseDefault || !prof.umountModules || prof.name.isNotBlank())
+            val granted = (prof?.allowSu == true) || allowSet.contains(ai.uid)
+            val configured = prof != null && (
+                prof.allowSu ||
+                !prof.rootUseDefault ||
+                !prof.nonRootUseDefault ||
+                prof.umountModules != defaultUmount ||
+                prof.rules.isNotBlank()
+            )
             val isSystem = (ai.flags and android.content.pm.ApplicationInfo.FLAG_SYSTEM) != 0
             val userId = ai.uid / 100000
             val item = JSONObject()
@@ -391,13 +454,14 @@ class ParasiteService : Service() {
         val uid = (f["uid"] ?: "0").toIntOrNull() ?: 0
         val allow = (f["allow"] ?: "0") == "1"
         return try {
-            val p = Natives.getAppProfile(pkg, uid)
-            val np = p.copy(allowSu = allow, rootUseDefault = true, nonRootUseDefault = true)
+            val p = try { Natives.getAppProfile(pkg, uid) } catch (_: Throwable) { Natives.Profile(pkg, uid) }
+            val cleanName = if (p.name.isNotBlank()) p.name else pkg
+            val np = p.copy(name = cleanName, currentUid = uid, allowSu = allow)
             val ok = Natives.setAppProfile(np)
             json(JSONObject().put("ok", ok)
                 .put("message", if (ok) (if (allow) "已授权" else "已撤销") else "内核设置失败").toString())
         } catch (e: Exception) {
-            json("""{"ok":false,"error":"${e.message ?: "error"}"}""")
+            json(JSONObject().put("ok", false).put("error", e.message ?: "error").toString())
         }
     }
 
@@ -420,7 +484,7 @@ class ParasiteService : Service() {
                 .put("umountModules", prof.umountModules)
             json(JSONObject().put("ok", true).put("profile", prof2).toString())
         } catch (e: Exception) {
-            json("""{"ok":false,"error":"${e.message ?: "error"}"}""")
+            json(JSONObject().put("ok", false).put("error", e.message ?: "error").toString())
         }
     }
 
@@ -429,11 +493,14 @@ class ParasiteService : Service() {
         val pkg = f["pkg"] ?: return json("""{"ok":false,"error":"no pkg"}""")
         val uid = (f["uid"] ?: "0").toIntOrNull() ?: 0
         return try {
-            val base = Natives.getAppProfile(pkg, uid)
+            val base = try { Natives.getAppProfile(pkg, uid) } catch (_: Throwable) { Natives.Profile(pkg, uid) }
+            val cleanName = if (base.name.isNotBlank()) base.name else pkg
             val groups = (f["groups"] ?: "").split(" ", "\t").mapNotNull { it.trim().toIntOrNull() }
             val ns = (f["namespace"] ?: "0").toIntOrNull()?.coerceIn(0, 2) ?: 0
             val nnp = (f["noNewPrivs"] ?: "1") == "1"
             val np = base.copy(
+                name = cleanName,
+                currentUid = uid,
                 allowSu = (f["allowSu"] ?: "0") == "1",
                 rootUseDefault = (f["rootUseDefault"] ?: "1") == "1",
                 uid = (f["rootUid"] ?: "0").toIntOrNull() ?: 0,
@@ -448,19 +515,54 @@ class ParasiteService : Service() {
             val ok = Natives.setAppProfile(np)
             json(JSONObject().put("ok", ok).put("message", if (ok) "已保存" else "内核设置失败").toString())
         } catch (e: Exception) {
-            json("""{"ok":false,"error":"${e.message ?: "error"}"}""")
+            json(JSONObject().put("ok", false).put("error", e.message ?: "error").toString())
         }
     }
 
     // ───────── 模块 ─────────
     private fun apiModulesV3(): Triple<Int, String, ByteArray> {
         val arr = JSONArray()
-        val ls = Shell.cmd("ls /data/adb/modules 2>/dev/null").exec()
+        val ksudRes = Shell.cmd("/data/adb/ksu/bin/ksud module list 2>/dev/null").exec()
+        if (ksudRes.code == 0) {
+            val raw = ksudRes.out.joinToString("\n").trim()
+            if (raw.startsWith("[")) {
+                try {
+                    val src = JSONArray(raw)
+                    for (i in 0 until src.length()) {
+                        val o = src.optJSONObject(i) ?: continue
+                        val id = o.optString("id")
+                        if (!validModId(id)) continue
+                        val web = o.optBoolean("web", false) ||
+                            o.optString("web") == "true" ||
+                            Shell.cmd("[ -d '/data/adb/modules/$id/webroot' ] && echo y || echo n").exec().out.joinToString("").trim() == "y"
+                        val mount = if (o.has("mount")) (o.optBoolean("mount", true) || o.optString("mount") == "true")
+                        else Shell.cmd("[ -f '/data/adb/modules/$id/skip_mount' ] && echo n || echo y").exec().out.joinToString("").trim() == "y"
+                        arr.put(JSONObject()
+                            .put("id", id)
+                            .put("name", o.optString("name", id))
+                            .put("version", o.optString("version", ""))
+                            .put("versionCode", o.optString("versionCode", ""))
+                            .put("author", o.optString("author", ""))
+                            .put("description", o.optString("description", ""))
+                            .put("enabled", o.optBoolean("enabled", o.optString("enabled") == "true"))
+                            .put("action", o.optBoolean("action", o.optString("action") == "true"))
+                            .put("web", web)
+                            .put("update", o.optBoolean("update", o.optString("update") == "true"))
+                            .put("remove", o.optBoolean("remove", o.optString("remove") == "true"))
+                            .put("mount", mount)
+                            .put("metamodule", o.optBoolean("metamodule", o.optString("metamodule") == "true")))
+                    }
+                    return json(arr.toString())
+                } catch (_: Exception) {}
+            }
+        }
+
+        val ls = Shell.cmd("ls -1 /data/adb/modules 2>/dev/null").exec()
         for (m in ls.out) {
             val id = m.trim()
-            if (id.isBlank() || id.contains("/") || id.contains("..")) continue
+            if (!validModId(id)) continue
             val dir = "/data/adb/modules/$id"
-            var name = id; var ver = ""; var vc = ""; var author = ""; var desc = ""
+            var name = id; var ver = ""; var vc = ""; var author = ""; var desc = ""; var metaProp = false
             val pr = Shell.cmd("cat '$dir/module.prop' 2>/dev/null").exec()
             for (l in pr.out) {
                 if (l.startsWith("name=")) name = l.substringAfter("name=")
@@ -468,28 +570,32 @@ class ParasiteService : Service() {
                 if (l.startsWith("versionCode=")) vc = l.substringAfter("versionCode=")
                 if (l.startsWith("author=")) author = l.substringAfter("author=")
                 if (l.startsWith("description=")) desc = l.substringAfter("description=")
+                if (l.trim() == "metamodule=1" || l.trim() == "metamodule=true") metaProp = true
             }
-            val enabled = Shell.cmd("[ -f '$dir/disable' ] && echo n || echo y").exec().out.joinToString("") == "y"
-            val remove = Shell.cmd("[ -f '$dir/remove' ] && echo y || echo n").exec().out.joinToString("") == "y"
-            val update = Shell.cmd("[ -f '$dir/update' ] && echo y || echo n").exec().out.joinToString("") == "y"
-            val action = Shell.cmd("[ -f '$dir/action.sh' ] && echo y || echo n").exec().out.joinToString("") == "y"
-            val web = Shell.cmd("[ -d '$dir/webroot' ] && echo y || echo n").exec().out.joinToString("") == "y"
-            val mount = Shell.cmd("[ -f '$dir/skip_mount' ] && echo n || echo y").exec().out.joinToString("") == "y"
+            val flags = Shell.cmd(
+                "[ -f '$dir/disable' ] && echo 0 || echo 1;" +
+                "[ -f '$dir/remove' ] && echo 1 || echo 0;" +
+                "[ -f '$dir/update' ] && echo 1 || echo 0;" +
+                "[ -f '$dir/action.sh' ] && echo 1 || echo 0;" +
+                "[ -d '$dir/webroot' ] && echo 1 || echo 0;" +
+                "[ -f '$dir/skip_mount' ] && echo 0 || echo 1"
+            ).exec().out
+            fun flagAt(idx: Int, def: Boolean) = if (idx < flags.size) flags[idx].trim() == "1" else def
             arr.put(JSONObject()
                 .put("id", id).put("name", name).put("version", ver).put("versionCode", vc)
                 .put("author", author).put("description", desc)
-                .put("enabled", if (enabled) "true" else "false")
-                .put("action", if (action) "true" else "false")
-                .put("web", if (web) "true" else "false")
-                .put("update", if (update) "true" else "false")
-                .put("remove", if (remove) "true" else "false")
-                .put("mount", if (mount) "true" else "false")
-                .put("metamodule", "false"))
+                .put("enabled", flagAt(0, true))
+                .put("remove", flagAt(1, false))
+                .put("update", flagAt(2, false))
+                .put("action", flagAt(3, false))
+                .put("web", flagAt(4, false))
+                .put("mount", flagAt(5, true))
+                .put("metamodule", metaProp))
         }
         return json(arr.toString())
     }
 
-    private fun validModId(id: String?) = !id.isNullOrBlank() && !id.contains("/") && !id.contains("..")
+    private fun validModId(id: String?) = !id.isNullOrBlank() && Regex("^[A-Za-z0-9._-]+$").matches(id)
 
     private fun apiModuleToggle(body: String): Triple<Int, String, ByteArray> {
         val f = formMap(body)
@@ -497,8 +603,12 @@ class ParasiteService : Service() {
         if (!validModId(id)) return json("""{"ok":false,"error":"bad id"}""")
         val dir = "/data/adb/modules/$id"
         val enable = (f["enable"] ?: "1") == "1"
-        val r = if (enable) Shell.cmd("rm -f '$dir/disable'").exec()
-        else Shell.cmd("touch '$dir/disable'").exec()
+        val cmd = if (enable) {
+            "/data/adb/ksu/bin/ksud module enable '$id' 2>&1 || rm -f '$dir/disable'"
+        } else {
+            "/data/adb/ksu/bin/ksud module disable '$id' 2>&1 || touch '$dir/disable'"
+        }
+        val r = Shell.cmd(cmd).exec()
         return json(JSONObject().put("ok", r.code == 0)
             .put("message", if (enable) "已启用" else "已禁用").toString())
     }
@@ -508,7 +618,10 @@ class ParasiteService : Service() {
         val id = f["id"]
         if (!validModId(id)) return json("""{"ok":false,"error":"bad id"}""")
         val dir = "/data/adb/modules/$id"
-        val r = Shell.cmd("cd '$dir' && sh action.sh 2>&1").exec()
+        val r = Shell.cmd(
+            "if [ -x /data/adb/ksu/bin/ksud ]; then /data/adb/ksu/bin/ksud module action '$id' 2>&1; " +
+            "else cd '$dir' && KSU=true ASH_STANDALONE=1 sh action.sh 2>&1; fi"
+        ).exec()
         return json(JSONObject().put("ok", r.code == 0)
             .put("out", r.out.joinToString("\n")).put("err", r.err.joinToString("\n")).toString())
     }
@@ -518,19 +631,62 @@ class ParasiteService : Service() {
         val id = f["id"]
         if (!validModId(id)) return json("""{"ok":false,"error":"bad id"}""")
         val dir = "/data/adb/modules/$id"
-        val r = if (mark) Shell.cmd("touch '$dir/remove'").exec()
-        else Shell.cmd("rm -f '$dir/remove'").exec()
+        val cmd = if (mark) {
+            "/data/adb/ksu/bin/ksud module uninstall '$id' 2>&1 || touch '$dir/remove'"
+        } else {
+            "rm -f '$dir/remove'"
+        }
+        val r = Shell.cmd(cmd).exec()
         return json(JSONObject().put("ok", r.code == 0)
             .put("message", if (mark) "已标记卸载（重启生效）" else "已取消卸载").toString())
+    }
+
+    private fun readRootFileBytes(absPath: String): ByteArray? {
+        val r = Shell.cmd(
+            "if [ -f '$absPath' ]; then (base64 -w 0 '$absPath' 2>/dev/null || /data/adb/ksu/bin/busybox base64 '$absPath' 2>/dev/null); fi"
+        ).exec()
+        if (r.code != 0 || r.out.isEmpty()) return null
+        val b64 = r.out.joinToString("").trim()
+        if (b64.isEmpty()) return null
+        return try { Base64.decode(b64, Base64.DEFAULT) } catch (_: Exception) { null }
+    }
+
+    private fun mimeForPath(p: String): String = when {
+        p.endsWith(".html") || p.endsWith(".htm") -> "text/html; charset=utf-8"
+        p.endsWith(".css") -> "text/css; charset=utf-8"
+        p.endsWith(".js") || p.endsWith(".mjs") -> "application/javascript; charset=utf-8"
+        p.endsWith(".json") -> "application/json; charset=utf-8"
+        p.endsWith(".png") -> "image/png"
+        p.endsWith(".jpg") || p.endsWith(".jpeg") -> "image/jpeg"
+        p.endsWith(".svg") -> "image/svg+xml"
+        p.endsWith(".webp") -> "image/webp"
+        p.endsWith(".woff2") -> "font/woff2"
+        else -> "application/octet-stream"
+    }
+
+    private fun apiModWeb(path: String): Triple<Int, String, ByteArray> {
+        val mw = path.removePrefix("/modweb/").trimStart('/')
+        val id = mw.substringBefore("/")
+        if (!validModId(id)) return Triple(400, "application/json", """{"error":"bad id"}""".toByteArray())
+        var rel = if (mw.contains("/")) mw.substringAfter("/") else ""
+        if (rel.isEmpty() || rel.endsWith("/")) rel += "index.html"
+        if (rel.contains("..") || rel.contains("'") || rel.contains("\u0000")) {
+            return Triple(400, "application/json", """{"error":"bad path"}""".toByteArray())
+        }
+        val bytes = readRootFileBytes("/data/adb/modules/$id/webroot/$rel")
+            ?: return Triple(404, "application/json", """{"error":"not found"}""".toByteArray())
+        return Triple(200, mimeForPath(rel.lowercase()), bytes)
     }
 
     private fun apiModuleIcon(q: String): Triple<Int, String, ByteArray> {
         val p = queryMap(q)
         val id = p["id"]
-        if (!validModId(id)) return Triple(404, "application/json", "{\"error\":\"no icon\"}".toByteArray())
-        val f = File("/data/adb/modules/$id/icon.png")
-        return if (f.exists()) Triple(200, "image/png", f.readBytes())
-        else Triple(404, "application/json", "{\"error\":\"no icon\"}".toByteArray())
+        if (!validModId(id)) return Triple(404, "application/json", """{"error":"no icon"}""".toByteArray())
+        for (ext in listOf("png", "jpg", "webp")) {
+            val bytes = readRootFileBytes("/data/adb/modules/$id/icon.$ext")
+            if (bytes != null) return Triple(200, mimeForPath(".$ext"), bytes)
+        }
+        return Triple(404, "application/json", """{"error":"no icon"}""".toByteArray())
     }
 
     // ───────── su 日志 ─────────

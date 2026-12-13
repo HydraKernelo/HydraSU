@@ -381,4 +381,5 @@
   <string name="settings_startup_animation_summary">应用启动时播放图标旋转过渡动画</string>
   <string name="soft_reboot_after_module_flash">软重启设备</string>
   <string name="soft_reboot_after_module_flash_summary">刷写或修改模块后执行用户空间软重启（加快生效）</string>
+  <string name="hydra_tab">Hydra</string>
 </resources>

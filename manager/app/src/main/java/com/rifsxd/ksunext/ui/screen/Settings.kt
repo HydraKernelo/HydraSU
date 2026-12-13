@@ -124,13 +124,6 @@ fun SettingScreen(navigator: DestinationsNavigator) {
 
     var isUnrooted by remember { mutableStateOf(!rootAvailable()) }
     val bodyBackdrop = rememberLiquidBackdrop()
-    var stealthRefreshTick by remember { mutableIntStateOf(0) }
-    var showStealthDiagnostics by remember { mutableStateOf(false) }
-    var showUltWizard by remember { mutableStateOf(false) }
-    var showSelinuxPrompt by remember { mutableStateOf(false) }
-    var showQuietDialog by remember { mutableStateOf(false) }
-    var showAuditDialog by remember { mutableStateOf(false) }
-    var showDisguiseDialog by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         isUnrooted = !rootAvailable()
@@ -217,14 +210,28 @@ fun SettingScreen(navigator: DestinationsNavigator) {
             verticalArrangement = Arrangement.spacedBy(16.dp)
         ) {
             if (ksuVersion != null) {
-                HydraStealthHealthCard(
-                    refreshTick = stealthRefreshTick,
-                    onRefresh = { stealthRefreshTick++ },
-                    onOpenDiagnostics = { showStealthDiagnostics = true },
-                    onOpenWizard = { showUltWizard = true },
-                    onOpenQuietMode = { showQuietDialog = true },
-                    onOpenAudit = { showAuditDialog = true }
-                )
+                LiquidGlassCard(
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(22.dp),
+                ) {
+                    ListItem(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .clickable { navigator.navigate(HydraFeatureScreenDestination) },
+                        colors = ListItemDefaults.colors(containerColor = Color.Transparent),
+                        leadingContent = { Icon(Icons.Outlined.Shield, null) },
+                        headlineContent = {
+                            Text(
+                                text = "Hydra 特色功能中心",
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        },
+                        supportingContent = {
+                            Text("隐匿体检、0 秒内核名/路径隐藏、寄生工作台与无管理器模式已迁移至底栏「Hydra」专页")
+                        },
+                    )
+                }
                 KernelFeaturesCard(
                     suCompatStatus = suCompatStatus,
                     kernelUmountStatus = kernelUmountStatus,
@@ -237,12 +244,6 @@ fun SettingScreen(navigator: DestinationsNavigator) {
                     onShellSuAdbOnlyEnabledChange = { isShellSuAdbOnlyEnabled = it },
                     selinuxHideStatus = selinuxHideStatus,
                     avcSpoofStatus = avcSpoofStatus,
-                    stealthRefreshTick = stealthRefreshTick,
-                    onStealthStateChanged = { stealthRefreshTick++ },
-                    onOpenUltWizard = { showUltWizard = true },
-                    onPromptSelinuxFix = { showSelinuxPrompt = true },
-                    onOpenDisguisePicker = { showDisguiseDialog = true },
-                    scope = scope
                 )
                 SecurityCard(
                     navigator = navigator,
@@ -265,57 +266,6 @@ fun SettingScreen(navigator: DestinationsNavigator) {
         }
         }
     }
-
-    if (showStealthDiagnostics) {
-        HydraStealthDiagnosticsDialog(
-            refreshTick = stealthRefreshTick,
-            onRefresh = { stealthRefreshTick++ },
-            onDismiss = { showStealthDiagnostics = false }
-        )
-    }
-
-    if (showUltWizard) {
-        HydraUltimateStealthWizardDialog(
-            refreshTick = stealthRefreshTick,
-            onStateChanged = { stealthRefreshTick++ },
-            onDismiss = { showUltWizard = false }
-        )
-    }
-
-    if (showSelinuxPrompt) {
-        HydraSelinuxFixPromptDialog(
-            onInstalled = { stealthRefreshTick++ },
-            onDismiss = { showSelinuxPrompt = false }
-        )
-    }
-
-    if (showQuietDialog) {
-        HydraQuietModeDialog(
-            refreshTick = stealthRefreshTick,
-            onStateChanged = { stealthRefreshTick++ },
-            onDismiss = { showQuietDialog = false }
-        )
-    }
-
-    if (showAuditDialog) {
-        HydraAuditLogDialog(
-            onStateChanged = { stealthRefreshTick++ },
-            onDismiss = { showAuditDialog = false }
-        )
-    }
-
-    if (showDisguiseDialog) {
-        val currentDisguiseMode = remember(stealthRefreshTick) { getDisguiseMode(context) }
-        val currentIconHidden = remember(stealthRefreshTick) {
-            context.getSharedPreferences("stealth", Context.MODE_PRIVATE).getBoolean("noicon", false)
-        }
-        HydraDisguisePickerDialog(
-            currentMode = currentDisguiseMode,
-            iconHidden = currentIconHidden,
-            onApplied = { stealthRefreshTick++ },
-            onDismiss = { showDisguiseDialog = false }
-        )
-    }
 }
 
 @Composable
@@ -331,12 +281,6 @@ private fun KernelFeaturesCard(
     onShellSuAdbOnlyEnabledChange: (Boolean) -> Unit,
     selinuxHideStatus: String,
     avcSpoofStatus: String,
-    stealthRefreshTick: Int,
-    onStealthStateChanged: () -> Unit,
-    onOpenUltWizard: () -> Unit,
-    onPromptSelinuxFix: () -> Unit,
-    onOpenDisguisePicker: () -> Unit,
-    scope: kotlinx.coroutines.CoroutineScope
 ) {
     val context = LocalContext.current
     val suCompatSupported = suCompatStatus == "supported"
@@ -355,327 +299,6 @@ private fun KernelFeaturesCard(
             modifier = Modifier.padding(vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
-            val parasiteCtx = androidx.compose.ui.platform.LocalContext.current
-            var parasiteEnabled by rememberSaveable {
-                mutableStateOf(
-                    parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE)
-                        .getBoolean("enabled", true)
-                )
-            }
-            SwitchItem(
-                icon = Icons.Outlined.Language,
-                title = "寄生工作台 (PWA 控制台)",
-                summary = "浏览器访问 http://127.0.0.1:38214 · 关闭将停止本地服务",
-                checked = parasiteEnabled,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            ) {
-                // 与极致隐藏互斥：开启寄生前检查
-                if (it && parasiteCtx.getSharedPreferences("ultstealth", Context.MODE_PRIVATE).getBoolean("enabled", false)) {
-                    Toast.makeText(parasiteCtx, "「极致隐藏」开启中，二者不可同时使用；请先关闭极致隐藏", Toast.LENGTH_LONG).show()
-                    return@SwitchItem
-                }
-                parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE)
-                    .edit().putBoolean("enabled", it).apply()
-                parasiteEnabled = it
-                if (it) {
-                    scope.launch(Dispatchers.IO) { writeHydraUltMode(false) }
-                    val si = Intent(parasiteCtx, com.rifsxd.ksunext.ParasiteService::class.java)
-                    if (android.os.Build.VERSION.SDK_INT >= 26) {
-                        parasiteCtx.startForegroundService(si)
-                    } else {
-                        parasiteCtx.startService(si)
-                    }
-                    Toast.makeText(parasiteCtx, "寄生工作台已启动", Toast.LENGTH_SHORT).show()
-                } else {
-                    parasiteCtx.stopService(Intent(parasiteCtx, com.rifsxd.ksunext.ParasiteService::class.java))
-                    Toast.makeText(parasiteCtx, "寄生工作台已停止", Toast.LENGTH_SHORT).show()
-                }
-                onStealthStateChanged()
-            }
-
-            // ---- 极致隐藏（无管理器模式）----
-            val ultPrefs = remember { parasiteCtx.getSharedPreferences("ultstealth", Context.MODE_PRIVATE) }
-            var ultOn by rememberSaveable { mutableStateOf(ultPrefs.getBoolean("enabled", false)) }
-            LaunchedEffect(stealthRefreshTick) {
-                parasiteEnabled = parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE)
-                    .getBoolean("enabled", true)
-                ultOn = ultPrefs.getBoolean("enabled", false)
-            }
-            SwitchItem(
-                icon = Icons.Outlined.Security,
-                title = "极致隐藏 · 无管理器模式",
-                summary = "向导式停用寄生并刷入双模块 · 删除管理器后浏览器管理 root",
-                checked = ultOn,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            ) {
-                if (it) {
-                    onOpenUltWizard()
-                } else {
-                    ultPrefs.edit().putBoolean("enabled", false).apply()
-                    ultOn = false
-                    scope.launch(Dispatchers.IO) { writeHydraUltMode(false) }
-                    Toast.makeText(parasiteCtx, "极致隐藏已关闭（已刷入的模块可在模块页手动卸载）", Toast.LENGTH_LONG).show()
-                    onStealthStateChanged()
-                }
-            }
-
-            // ---- 隐匿模式 ----
-            val stealthCtx = androidx.compose.ui.platform.LocalContext.current
-            val stealthPrefs = remember { stealthCtx.getSharedPreferences("stealth", Context.MODE_PRIVATE) }
-            var disguiseMode by rememberSaveable { mutableIntStateOf(getDisguiseMode(stealthCtx)) }
-            var iconHidden by rememberSaveable { mutableStateOf(stealthPrefs.getBoolean("noicon", false)) }
-
-            LaunchedEffect(stealthRefreshTick) {
-                disguiseMode = getDisguiseMode(stealthCtx)
-                iconHidden = stealthPrefs.getBoolean("noicon", false)
-                onSulogEnabledChange(getFeaturePersistValue("sulog") == 1L)
-            }
-
-            val disguiseLabel = HYDRA_DISGUISE_OPTIONS.firstOrNull { it.mode == disguiseMode }?.label ?: "HydraSU 原版"
-            ListItem(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onOpenDisguisePicker() },
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
-                leadingContent = {
-                    Icon(
-                        imageVector = Icons.Outlined.Build,
-                        contentDescription = null,
-                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                },
-                headlineContent = {
-                    Text(
-                        text = "隐匿伪装 · 多套系统外观",
-                        style = MaterialTheme.typography.titleMedium,
-                        fontWeight = FontWeight.SemiBold,
-                    )
-                },
-                supportingContent = {
-                    Text("当前: $disguiseLabel · 点击切换系统更新/系统服务/设备维护等外观")
-                },
-            )
-
-            SwitchItem(
-                icon = Icons.Outlined.VisibilityOff,
-                title = "隐藏桌面图标",
-                summary = "桌面无入口 · 通过浏览器寄生控制台管理",
-                checked = iconHidden,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            ) {
-                iconHidden = it
-                applyLauncherAppearance(stealthCtx, disguiseMode, it)
-                Toast.makeText(stealthCtx, if (it) "桌面图标已隐藏" else "桌面图标已恢复", Toast.LENGTH_SHORT).show()
-                onStealthStateChanged()
-            }
-
-            // ---- 隐藏内核名字 & 路径隐藏 ----
-            val cfgDir = "/data/adb/hydra"
-            fun readCfg(name: String): String =
-                Shell.cmd("cat $cfgDir/$name 2>/dev/null").exec().out.joinToString("").trim()
-
-            fun writeCfg(name: String, value: String): Boolean {
-                val safe = value.trim().replace("'", "")
-                Shell.cmd("mkdir -p $cfgDir").exec()
-                Shell.cmd("printf '%s\\n' '$safe' > $cfgDir/$name").exec()
-                val back = Shell.cmd("cat $cfgDir/$name 2>/dev/null").exec().out.joinToString("").trim()
-                return back == safe
-            }
-
-            var unameHide by rememberSaveable { mutableStateOf(false) }
-            var unameName by rememberSaveable { mutableStateOf("") }
-            var unameLoaded by rememberSaveable { mutableStateOf(false) }
-            var pathHideEnabled by rememberSaveable { mutableStateOf(false) }
-            var hydraKernelReady by rememberSaveable { mutableStateOf(false) }
-            var hydraPathhideReady by rememberSaveable { mutableStateOf(false) }
-            var liveUnameRelease by rememberSaveable { mutableStateOf("") }
-            LaunchedEffect(Unit, stealthRefreshTick) {
-                withContext(Dispatchers.IO) {
-                    val h = readCfg("uname_hide")
-                    val n = readCfg("uname_name")
-                    val ph = readCfg("pathhide_enable")
-                    val kReady = runCatching { Natives.isHydraUnameSupported() }.getOrDefault(false)
-                    val phReady = runCatching { Natives.isHydraPathhideSupported() }.getOrDefault(false)
-                    val kUnameLive = if (kReady) runCatching { Natives.isHydraUnameEnabled() }.getOrDefault(false) else false
-                    val kPhLive = if (phReady) runCatching { Natives.isHydraPathhideEnabled() }.getOrDefault(false) else false
-                    val rel = runCatching { android.system.Os.uname().release }.getOrDefault("")
-
-                    hydraKernelReady = kReady
-                    hydraPathhideReady = phReady
-                    liveUnameRelease = rel
-                    unameHide = if (h.isNotEmpty()) h == "1" else kUnameLive
-                    unameName = n
-                    pathHideEnabled = if (ph.isNotEmpty()) ph == "1" else kPhLive
-                    unameLoaded = true
-                }
-            }
-            SwitchItem(
-                icon = Icons.Outlined.Memory,
-                title = "隐藏内核名字",
-                summary = if (hydraKernelReady) {
-                    "实时内核名: $liveUnameRelease · 开关即刻生效（免重启 / 免 SELinux Fix）"
-                } else {
-                    "当前运行的仍是旧版 LKM 驱动 · 请先到主页「安装 → 直接安装」刷入新版并重启"
-                },
-                checked = unameHide,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            ) {
-                scope.launch(Dispatchers.IO) {
-                    val okw = writeCfg("uname_hide", if (it) "1" else "0")
-                    val kReady = runCatching { Natives.isHydraUnameSupported() }.getOrDefault(false)
-                    val synced = if (kReady) runCatching { Natives.syncHydraUname(if (it) 1 else 0) }.getOrDefault(false) else false
-                    val nowRel = runCatching { android.system.Os.uname().release }.getOrDefault("")
-                    val needSelfix = okw && it && !kReady && !isSelinuxFixPresent()
-                    withContext(Dispatchers.Main) {
-                        hydraKernelReady = kReady
-                        liveUnameRelease = nowRel
-                        if (okw) unameHide = it
-                        val msg = when {
-                            !okw -> "写入 /data/adb/hydra 失败（root shell 异常）"
-                            kReady && synced -> if (it) "内核名已立即切换: $nowRel" else "内核名已立即恢复: $nowRel"
-                            kReady -> "已写入配置，但内核同步返回失败（请检查管理器授权）"
-                            else -> "配置已保存，但当前运行的仍是旧版 LKM 驱动，请先到主页「安装 → 直接安装」刷入新版 LKM 并重启"
-                        }
-                        Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
-                        if (needSelfix) {
-                            onPromptSelinuxFix()
-                        }
-                        onStealthStateChanged()
-                    }
-                }
-            }
-
-            SwitchItem(
-                icon = Icons.Outlined.Policy,
-                title = "内核路径隐藏",
-                summary = if (hydraPathhideReady) {
-                    "向非授权普通应用隐藏 /data/adb 与 /data/adb/hydra · 即时动态生效（默认关闭）"
-                } else {
-                    "需先到主页「安装 → 直接安装」刷入 v2.07+ LKM 驱动并重启后生效"
-                },
-                checked = pathHideEnabled,
-                modifier = Modifier.fillMaxWidth(),
-                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
-            ) {
-                scope.launch(Dispatchers.IO) {
-                    val okw = writeCfg("pathhide_enable", if (it) "1" else "0")
-                    val phReady = runCatching { Natives.isHydraPathhideSupported() }.getOrDefault(false)
-                    val synced = if (phReady) runCatching { Natives.setHydraPathhideEnabled(it) }.getOrDefault(false) else false
-                    withContext(Dispatchers.Main) {
-                        hydraPathhideReady = phReady
-                        if (okw) pathHideEnabled = it
-                        val msg = when {
-                            !okw -> "写入 /data/adb/hydra 失败（root shell 异常）"
-                            phReady && synced -> if (it) "路径隐藏已立即开启" else "路径隐藏已立即关闭"
-                            phReady -> "已写入配置，但内核路径隐藏同步失败"
-                            else -> "配置已保存，但当前运行的仍是旧版 LKM 驱动，请先到主页「安装 → 直接安装」刷入新版 LKM 并重启"
-                        }
-                        Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
-                        onStealthStateChanged()
-                    }
-                }
-            }
-
-            Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp)
-            ) {
-                OutlinedTextField(
-                    value = unameName,
-                    onValueChange = { unameName = it },
-                    label = { Text("自定义内核名（留空 = 自动生成）") },
-                    singleLine = true,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                LiquidButton(
-                    onClick = {
-                        scope.launch(Dispatchers.IO) {
-                            val okw = writeCfg("uname_name", unameName)
-                            val kReady = runCatching { Natives.isHydraUnameSupported() }.getOrDefault(false)
-                            val synced = if (okw && kReady && unameHide) {
-                                runCatching { Natives.syncHydraUname(2) }.getOrDefault(false)
-                            } else {
-                                false
-                            }
-                            val nowRel = runCatching { android.system.Os.uname().release }.getOrDefault("")
-                            withContext(Dispatchers.Main) {
-                                hydraKernelReady = kReady
-                                liveUnameRelease = nowRel
-                                val msg = when {
-                                    !okw -> "写入失败（root shell 异常）"
-                                    kReady && unameHide && synced -> "内核名已立即生效: $nowRel"
-                                    kReady && unameHide -> "已保存配置，但内核即时应用失败"
-                                    kReady -> "已保存自定义内核名，开启上方「隐藏内核名字」即可立即生效"
-                                    else -> "已保存配置，但当前运行的是旧版 LKM 驱动，请先到主页「安装」刷入新版 LKM 并重启"
-                                }
-                                Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
-                                onStealthStateChanged()
-                            }
-                        }
-                    },
-                ) { Text("保存内核名") }
-
-                Spacer(modifier = Modifier.height(4.dp))
-
-                // ---- 寄生控制台 Token ----
-                var hydraToken by rememberSaveable { mutableStateOf("") }
-                LaunchedEffect(stealthRefreshTick) {
-                    withContext(Dispatchers.IO) {
-                        hydraToken = Shell.cmd("cat /data/adb/hydra/token 2>/dev/null")
-                            .exec().out.joinToString("").trim()
-                    }
-                }
-                OutlinedTextField(
-                    value = hydraToken,
-                    onValueChange = { },
-                    label = { Text("寄生控制台访问密钥") },
-                    singleLine = true,
-                    readOnly = true,
-                    shape = RoundedCornerShape(6.dp),
-                    modifier = Modifier.fillMaxWidth()
-                )
-                Row(
-                    modifier = Modifier.fillMaxWidth(),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp)
-                ) {
-                    LiquidButton(
-                        onClick = {
-                            val full = "http://127.0.0.1:38214/" + hydraToken + "/"
-                            val cb = stealthCtx.getSystemService(Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager
-                            cb.setPrimaryClip(android.content.ClipData.newPlainText("hydra_url", full))
-                            Toast.makeText(stealthCtx, "完整地址已复制，粘贴到浏览器打开", Toast.LENGTH_LONG).show()
-                        },
-                    ) { Text("复制完整地址") }
-                    LiquidTonalButton(
-                        onClick = {
-                            try {
-                                val full = "http://127.0.0.1:38214/" + hydraToken + "/"
-                                stealthCtx.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,
-                                    android.net.Uri.parse(full)))
-                            } catch (e: Exception) {
-                                Toast.makeText(stealthCtx, "没有可用浏览器", Toast.LENGTH_SHORT).show()
-                            }
-                        },
-                    ) { Text("在浏览器打开控制台") }
-                }
-
-                if (!unameLoaded) {
-                    Text(
-                        text = "配置读取中…",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                        modifier = Modifier.padding(top = 4.dp)
-                    )
-                }
-            }
-
             var umountChecked by rememberSaveable {
                 mutableStateOf(Natives.isDefaultUmountModules())
             }
@@ -695,9 +318,6 @@ private fun KernelFeaturesCard(
 
             var isSuEnabled by rememberSaveable {
                 mutableStateOf(Natives.isSuEnabled())
-            }
-            LaunchedEffect(stealthRefreshTick) {
-                isSuEnabled = Natives.isSuEnabled()
             }
 
             val suCompatSummary = when (suCompatStatus) {

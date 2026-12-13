@@ -380,5 +380,6 @@
     <string name="module_unknown">Unknown Module</string>
     <string name="template_example_title">Example</string>
     <string name="template_example_description">This is an example template</string>
+    <string name="hydra_tab">Hydra</string>
 </resources>
 <!-- HydraSU build marker -->
