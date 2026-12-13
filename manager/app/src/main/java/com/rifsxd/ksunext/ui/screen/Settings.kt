@@ -283,6 +283,7 @@ private fun KernelFeaturesCard(
     avcSpoofStatus: String,
 ) {
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val suCompatSupported = suCompatStatus == "supported"
     val kernelUmountSupported = kernelUmountStatus == "supported"
     val sulogSupported = sulogStatusParam == "supported"
