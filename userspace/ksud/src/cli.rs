@@ -549,6 +549,66 @@ enum SusfsAction {
     Variant,
     /// Show enabled features
     Features,
+    /// Hide suspicious mounts for non-SU processes (on/off)
+    HideMounts {
+        /// Toggle value (on/off/1/0/true/false)
+        enabled: String,
+    },
+    /// Enable or disable SUSFS kernel debug log (on/off)
+    Log {
+        /// Toggle value (on/off/1/0/true/false)
+        enabled: String,
+    },
+    /// Enable or disable SUSFS AVC log spoofing (on/off)
+    AvcSpoof {
+        /// Toggle value (on/off/1/0/true/false)
+        enabled: String,
+    },
+    /// Spoof /proc/cmdline or /proc/bootconfig (or --clear)
+    SpoofCmdline {
+        /// Replacement cmdline/bootconfig payload
+        value: Option<String>,
+        /// Clear persisted cmdline spoof rule
+        #[arg(long)]
+        clear: bool,
+    },
+    /// Spoof SUSFS uname release and optional version (or --clear)
+    SetUname {
+        /// Kernel release string
+        release: Option<String>,
+        /// Kernel version string
+        version: Option<String>,
+        /// Clear persisted SUSFS uname rule
+        #[arg(long)]
+        clear: bool,
+    },
+    /// Add a persistent hidden path for SUSFS (optionally loop mode)
+    AddPath {
+        /// Target path to hide
+        path: String,
+        /// Use ADD_SUS_PATH_LOOP
+        #[arg(long)]
+        r#loop: bool,
+    },
+    /// Remove a persisted hidden path from Hydra stealth config
+    RemovePath {
+        /// Target path to remove
+        path: String,
+    },
+    /// Add a persistent hidden memory map path via ADD_SUS_MAP
+    AddMap {
+        /// Target library/mapping path to hide
+        path: String,
+    },
+    /// Remove a persisted map path from Hydra stealth config
+    RemoveMap {
+        /// Target path to remove
+        path: String,
+    },
+    /// Apply all persisted Hydra SUSFS stealth rules to the running kernel
+    Apply,
+    /// Print active SUSFS state and persisted Hydra stealth configuration
+    Status,
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -885,6 +945,32 @@ pub fn run() -> Result<()> {
             SusfsAction::Version => susfsd::show_version(),
             SusfsAction::Variant => susfsd::show_variant(),
             SusfsAction::Features => susfsd::show_features(false),
+            SusfsAction::HideMounts { enabled } => {
+                let on = susfsd::parse_toggle_arg(&enabled)?;
+                susfsd::set_hide_mounts(on, true)
+            }
+            SusfsAction::Log { enabled } => {
+                let on = susfsd::parse_toggle_arg(&enabled)?;
+                susfsd::set_log_enabled(on, true)
+            }
+            SusfsAction::AvcSpoof { enabled } => {
+                let on = susfsd::parse_toggle_arg(&enabled)?;
+                susfsd::set_avc_spoof(on, true)
+            }
+            SusfsAction::SpoofCmdline { value, clear } => {
+                susfsd::set_cmdline(value.as_deref(), clear)
+            }
+            SusfsAction::SetUname {
+                release,
+                version,
+                clear,
+            } => susfsd::set_uname(release.as_deref(), version.as_deref(), clear),
+            SusfsAction::AddPath { path, r#loop } => susfsd::add_path(&path, r#loop),
+            SusfsAction::RemovePath { path } => susfsd::remove_path(&path),
+            SusfsAction::AddMap { path } => susfsd::add_map(&path),
+            SusfsAction::RemoveMap { path } => susfsd::remove_map(&path),
+            SusfsAction::Apply => susfsd::apply_saved_stealth(true),
+            SusfsAction::Status => susfsd::show_status(),
         },
 
         Commands::Kernel { command } => match command {

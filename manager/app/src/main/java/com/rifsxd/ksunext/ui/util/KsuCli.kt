@@ -721,6 +721,90 @@ fun getSuSFSFeatures(): String {
     return ShellUtils.fastCmd("${getKsuDaemonPath()} susfs features")
 }
 
+data class HydraSusfsStatus(
+    val supported: Boolean = false,
+    val version: String = "",
+    val hideMounts: Boolean = false,
+    val logEnabled: Boolean = false,
+    val avcSpoof: Boolean = false,
+    val cmdline: String = "",
+    val unameRelease: String = "",
+    val unameVersion: String = "",
+    val paths: List<String> = emptyList(),
+    val maps: List<String> = emptyList(),
+)
+
+suspend fun getHydraSusfsStatus(): HydraSusfsStatus = withContext(Dispatchers.IO) {
+    val lines = createRootShell(true).newJob()
+        .add("${getKsuDaemonPath()} susfs status")
+        .to(ArrayList<String>(), null)
+        .exec()
+        .out
+    val map = mutableMapOf<String, String>()
+    lines.forEach { line ->
+        val idx = line.indexOf('=')
+        if (idx > 0) {
+            map[line.substring(0, idx).trim()] = line.substring(idx + 1).trim()
+        }
+    }
+    HydraSusfsStatus(
+        supported = map["supported"] == "true",
+        version = map["version"].orEmpty(),
+        hideMounts = map["hide_mounts"] == "true",
+        logEnabled = map["log"] == "true",
+        avcSpoof = map["avc_spoof"] == "true",
+        cmdline = map["cmdline"].orEmpty(),
+        unameRelease = map["uname_release"].orEmpty(),
+        unameVersion = map["uname_version"].orEmpty(),
+        paths = map["paths"]?.split(';')?.filter { it.isNotBlank() } ?: emptyList(),
+        maps = map["maps"]?.split(';')?.filter { it.isNotBlank() } ?: emptyList(),
+    )
+}
+
+fun setSusfsHideMounts(enabled: Boolean): Boolean =
+    execKsud("susfs hide-mounts ${if (enabled) "on" else "off"}", newShell = true, globalMnt = true)
+
+fun setSusfsLogEnabled(enabled: Boolean): Boolean =
+    execKsud("susfs log ${if (enabled) "on" else "off"}", newShell = true, globalMnt = true)
+
+fun setSusfsAvcSpoof(enabled: Boolean): Boolean =
+    execKsud("susfs avc-spoof ${if (enabled) "on" else "off"}", newShell = true, globalMnt = true)
+
+fun setSusfsCmdline(value: String): Boolean =
+    execKsud("susfs spoof-cmdline ${value.shellQuote()}", newShell = true, globalMnt = true)
+
+fun clearSusfsCmdline(): Boolean =
+    execKsud("susfs spoof-cmdline --clear", newShell = true, globalMnt = true)
+
+fun setSusfsUname(release: String, version: String = ""): Boolean =
+    execKsud(
+        "susfs set-uname ${release.shellQuote()} ${version.shellQuote()}",
+        newShell = true,
+        globalMnt = true
+    )
+
+fun clearSusfsUname(): Boolean =
+    execKsud("susfs set-uname --clear", newShell = true, globalMnt = true)
+
+fun addSusfsPath(path: String, loop: Boolean = false): Boolean =
+    execKsud(
+        if (loop) "susfs add-path --loop ${path.shellQuote()}" else "susfs add-path ${path.shellQuote()}",
+        newShell = true,
+        globalMnt = true
+    )
+
+fun removeSusfsPath(path: String): Boolean =
+    execKsud("susfs remove-path ${path.shellQuote()}", newShell = true, globalMnt = true)
+
+fun addSusfsMap(path: String): Boolean =
+    execKsud("susfs add-map ${path.shellQuote()}", newShell = true, globalMnt = true)
+
+fun removeSusfsMap(path: String): Boolean =
+    execKsud("susfs remove-map ${path.shellQuote()}", newShell = true, globalMnt = true)
+
+fun applySusfsStealth(): Boolean =
+    execKsud("susfs apply", newShell = true, globalMnt = true)
+
 fun getMetaModule(): String {
     return ShellUtils.fastCmd("${getKsuDaemonPath()} module metamodule")
 }
