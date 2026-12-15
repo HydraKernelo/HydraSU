@@ -16,6 +16,7 @@ import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
@@ -37,6 +38,18 @@ import com.rifsxd.ksunext.ui.liquid.LiquidTopBarContainer
 import com.rifsxd.ksunext.ui.liquid.liquidBackdropSource
 import com.rifsxd.ksunext.ui.liquid.rememberLiquidBackdrop
 import com.rifsxd.ksunext.ui.rememberScrollConnection
+import com.rifsxd.ksunext.ui.util.HydraSusfsStatus
+import com.rifsxd.ksunext.ui.util.addSusfsMap
+import com.rifsxd.ksunext.ui.util.addSusfsPath
+import com.rifsxd.ksunext.ui.util.applySusfsStealth
+import com.rifsxd.ksunext.ui.util.clearSusfsCmdline
+import com.rifsxd.ksunext.ui.util.getHydraSusfsStatus
+import com.rifsxd.ksunext.ui.util.removeSusfsMap
+import com.rifsxd.ksunext.ui.util.removeSusfsPath
+import com.rifsxd.ksunext.ui.util.setSusfsAvcSpoof
+import com.rifsxd.ksunext.ui.util.setSusfsCmdline
+import com.rifsxd.ksunext.ui.util.setSusfsHideMounts
+import com.rifsxd.ksunext.ui.util.setSusfsLogEnabled
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -134,6 +147,11 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                         stealthRefreshTick = stealthRefreshTick,
                         onStealthStateChanged = { stealthRefreshTick++ },
                         onPromptSelinuxFix = { showSelinuxPrompt = true },
+                    )
+
+                    HydraSusfsStealthCard(
+                        stealthRefreshTick = stealthRefreshTick,
+                        onStealthStateChanged = { stealthRefreshTick++ },
                     )
 
                     HydraConsoleModeCard(
@@ -403,6 +421,380 @@ private fun HydraKernelStealthCard(
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                }
+            }
+        }
+    }
+}
+
+private const val VERIFIED_BOOT_GREEN_CMDLINE =
+    "androidboot.verifiedbootstate=green androidboot.vbmeta.device_state=locked androidboot.flash.locked=1 androidboot.warranty_bit=0"
+
+@Composable
+private fun HydraSusfsStealthCard(
+    stealthRefreshTick: Int,
+    onStealthStateChanged: () -> Unit,
+) {
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+
+    var status by remember { mutableStateOf(HydraSusfsStatus()) }
+    var loaded by rememberSaveable { mutableStateOf(false) }
+    var hideMounts by rememberSaveable { mutableStateOf(false) }
+    var avcSpoof by rememberSaveable { mutableStateOf(false) }
+    var susfsLog by rememberSaveable { mutableStateOf(false) }
+    var cmdlineInput by rememberSaveable { mutableStateOf("") }
+    var pathInput by rememberSaveable { mutableStateOf("") }
+    var pathLoopMode by rememberSaveable { mutableStateOf(false) }
+    var mapInput by rememberSaveable { mutableStateOf("") }
+
+    LaunchedEffect(Unit, stealthRefreshTick) {
+        val snap = runCatching { getHydraSusfsStatus() }.getOrDefault(HydraSusfsStatus())
+        status = snap
+        hideMounts = snap.hideMounts
+        avcSpoof = snap.avcSpoof
+        susfsLog = snap.logEnabled
+        if (!loaded || snap.cmdline.isNotEmpty()) {
+            cmdlineInput = snap.cmdline
+        }
+        loaded = true
+    }
+
+    LiquidGlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp)
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+                    Text(
+                        text = "SUSFS 内核隐蔽引擎",
+                        style = MaterialTheme.typography.titleMedium,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    Text(
+                        text = if (status.supported) {
+                            "状态: 已激活 (${status.version.ifBlank { "GKI-LKM" }}) · 启动自动重放配置"
+                        } else {
+                            "状态: 未检测到 SUSFS 模块（规则可预先保存，加载后自动下发）"
+                        },
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Spacer(Modifier.width(8.dp))
+                LiquidTonalButton(
+                    onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            val ok = applySusfsStealth()
+                            val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                            withContext(Dispatchers.Main) {
+                                status = refreshed
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "已向内核重新下发 SUSFS 隐蔽规则" else "当前内核未激活 SUSFS，无法立即下发",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onStealthStateChanged()
+                            }
+                        }
+                    }
+                ) { Text("重应用") }
+            }
+
+            SwitchItem(
+                icon = Icons.Outlined.Layers,
+                title = "非 SU 进程隐藏可疑挂载",
+                summary = "对应 SUSFS HIDE_SUS_MNTS_FOR_NON_SU_PROCS · 对普通应用隐藏模块挂载点",
+                checked = hideMounts,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) { checked ->
+                scope.launch(Dispatchers.IO) {
+                    val ok = setSusfsHideMounts(checked)
+                    val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                    withContext(Dispatchers.Main) {
+                        status = refreshed
+                        if (ok) hideMounts = checked
+                        Toast.makeText(
+                            context,
+                            if (ok) "挂载隐藏已保存" else "更新挂载隐藏失败",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        onStealthStateChanged()
+                    }
+                }
+            }
+
+            SwitchItem(
+                icon = Icons.Outlined.LocalPolice,
+                title = "SUSFS AVC 日志伪装",
+                summary = "配合 SELinux 隐匿，屏蔽非授权环境扫描的 AVC 审计记录",
+                checked = avcSpoof,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) { checked ->
+                scope.launch(Dispatchers.IO) {
+                    val ok = setSusfsAvcSpoof(checked)
+                    val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                    withContext(Dispatchers.Main) {
+                        status = refreshed
+                        if (ok) avcSpoof = checked
+                        Toast.makeText(
+                            context,
+                            if (ok) "AVC 日志伪装已保存" else "更新 AVC 日志伪装失败",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        onStealthStateChanged()
+                    }
+                }
+            }
+
+            SwitchItem(
+                icon = Icons.Outlined.BugReport,
+                title = "SUSFS 内核调试日志",
+                summary = "日常隐蔽建议保持关闭，排查规则生效情况时再开启",
+                checked = susfsLog,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) { checked ->
+                scope.launch(Dispatchers.IO) {
+                    val ok = setSusfsLogEnabled(checked)
+                    val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                    withContext(Dispatchers.Main) {
+                        status = refreshed
+                        if (ok) susfsLog = checked
+                        Toast.makeText(
+                            context,
+                            if (ok) "SUSFS 日志开关已更新" else "更新 SUSFS 日志开关失败",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        onStealthStateChanged()
+                    }
+                }
+            }
+
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                OutlinedTextField(
+                    value = cmdlineInput,
+                    onValueChange = { cmdlineInput = it },
+                    label = { Text("Bootconfig / Cmdline 伪装参数") },
+                    singleLine = false,
+                    maxLines = 3,
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiquidButton(
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                val text = cmdlineInput.trim()
+                                val ok = if (text.isNotEmpty()) setSusfsCmdline(text) else clearSusfsCmdline()
+                                val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                                withContext(Dispatchers.Main) {
+                                    status = refreshed
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) "Cmdline 伪装配置已保存并同步" else "Cmdline 配置写入失败",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onStealthStateChanged()
+                                }
+                            }
+                        }
+                    ) { Text("应用伪装") }
+                    LiquidTonalButton(
+                        onClick = { cmdlineInput = VERIFIED_BOOT_GREEN_CMDLINE }
+                    ) { Text("绿色启动预设") }
+                    LiquidTonalButton(
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                val ok = clearSusfsCmdline()
+                                val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                                withContext(Dispatchers.Main) {
+                                    status = refreshed
+                                    if (ok) cmdlineInput = ""
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) "已清除 Cmdline 伪装" else "清除失败",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onStealthStateChanged()
+                                }
+                            }
+                        }
+                    ) { Text("清除") }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                OutlinedTextField(
+                    value = pathInput,
+                    onValueChange = { pathInput = it },
+                    label = { Text("自定义隐藏路径（sus_path，如 /data/adb/modules/xxx）") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    LiquidButton(
+                        onClick = {
+                            val target = pathInput.trim()
+                            if (target.isEmpty()) return@LiquidButton
+                            scope.launch(Dispatchers.IO) {
+                                val ok = addSusfsPath(target, pathLoopMode)
+                                val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                                withContext(Dispatchers.Main) {
+                                    status = refreshed
+                                    if (ok) pathInput = ""
+                                    Toast.makeText(
+                                        context,
+                                        if (ok) "隐藏路径已加入并同步" else "添加隐藏路径失败",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onStealthStateChanged()
+                                }
+                            }
+                        }
+                    ) { Text("加入路径") }
+                    FilterChip(
+                        selected = pathLoopMode,
+                        onClick = { pathLoopMode = !pathLoopMode },
+                        label = { Text("循环模式 (loop)") }
+                    )
+                }
+
+                status.paths.forEach { entry ->
+                    val rawPath = entry.removePrefix("loop:")
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = if (entry.startsWith("loop:")) "$rawPath [loop]" else rawPath,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                scope.launch(Dispatchers.IO) {
+                                    val ok = removeSusfsPath(rawPath)
+                                    val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                                    withContext(Dispatchers.Main) {
+                                        status = refreshed
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) "已从持久化列表移除（重启生效）" else "移除失败",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        onStealthStateChanged()
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = "移除路径",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(4.dp))
+
+                OutlinedTextField(
+                    value = mapInput,
+                    onValueChange = { mapInput = it },
+                    label = { Text("自定义隐藏内存映射（sus_map，如 /data/local/tmp/libxxx.so）") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(6.dp),
+                    modifier = Modifier.fillMaxWidth()
+                )
+                LiquidTonalButton(
+                    onClick = {
+                        val target = mapInput.trim()
+                        if (target.isEmpty()) return@LiquidTonalButton
+                        scope.launch(Dispatchers.IO) {
+                            val ok = addSusfsMap(target)
+                            val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                            withContext(Dispatchers.Main) {
+                                status = refreshed
+                                if (ok) mapInput = ""
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "内存映射隐藏已加入并同步" else "添加内存映射隐藏失败",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onStealthStateChanged()
+                            }
+                        }
+                    }
+                ) { Text("加入 Map 隐藏") }
+
+                status.maps.forEach { entry ->
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 2.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.SpaceBetween
+                    ) {
+                        Text(
+                            text = entry,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.weight(1f)
+                        )
+                        IconButton(
+                            onClick = {
+                                scope.launch(Dispatchers.IO) {
+                                    val ok = removeSusfsMap(entry)
+                                    val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                                    withContext(Dispatchers.Main) {
+                                        status = refreshed
+                                        Toast.makeText(
+                                            context,
+                                            if (ok) "已从持久化列表移除（重启生效）" else "移除失败",
+                                            Toast.LENGTH_SHORT
+                                        ).show()
+                                        onStealthStateChanged()
+                                    }
+                                }
+                            }
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.Delete,
+                                contentDescription = "移除 Map",
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                    }
                 }
             }
         }
