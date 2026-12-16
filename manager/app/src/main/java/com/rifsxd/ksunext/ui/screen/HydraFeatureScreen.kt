@@ -41,15 +41,19 @@ import com.rifsxd.ksunext.ui.rememberScrollConnection
 import com.rifsxd.ksunext.ui.util.HydraSusfsStatus
 import com.rifsxd.ksunext.ui.util.addSusfsMap
 import com.rifsxd.ksunext.ui.util.addSusfsPath
+import com.rifsxd.ksunext.ui.util.applySusfsAutoAdapt
 import com.rifsxd.ksunext.ui.util.applySusfsStealth
 import com.rifsxd.ksunext.ui.util.clearSusfsCmdline
+import com.rifsxd.ksunext.ui.util.generateAutoSusfsCmdline
 import com.rifsxd.ksunext.ui.util.getHydraSusfsStatus
 import com.rifsxd.ksunext.ui.util.removeSusfsMap
 import com.rifsxd.ksunext.ui.util.removeSusfsPath
+import com.rifsxd.ksunext.ui.util.setSusfsAutoAdapt
 import com.rifsxd.ksunext.ui.util.setSusfsAvcSpoof
 import com.rifsxd.ksunext.ui.util.setSusfsCmdline
 import com.rifsxd.ksunext.ui.util.setSusfsHideMounts
 import com.rifsxd.ksunext.ui.util.setSusfsLogEnabled
+import com.rifsxd.ksunext.ui.util.setSusfsSyncProps
 import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -188,6 +192,17 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                     stealthRefreshTick = stealthRefreshTick,
                     onStealthStateChanged = { stealthRefreshTick++ },
                     onOpenDisguisePicker = { showDisguiseDialog = true },
+                )
+
+                if (ksuVersion != null) {
+                    HydraCommunityPresetsCard(
+                        onStealthStateChanged = { stealthRefreshTick++ },
+                    )
+                }
+
+                HydraKpmBetaCard(
+                    stealthRefreshTick = stealthRefreshTick,
+                    onStateChanged = { stealthRefreshTick++ },
                 )
 
                 Spacer(Modifier)
@@ -443,6 +458,8 @@ private fun HydraSusfsStealthCard(
     var hideMounts by rememberSaveable { mutableStateOf(false) }
     var avcSpoof by rememberSaveable { mutableStateOf(false) }
     var susfsLog by rememberSaveable { mutableStateOf(false) }
+    var syncProps by rememberSaveable { mutableStateOf(false) }
+    var autoAdapt by rememberSaveable { mutableStateOf(false) }
     var cmdlineInput by rememberSaveable { mutableStateOf("") }
     var pathInput by rememberSaveable { mutableStateOf("") }
     var pathLoopMode by rememberSaveable { mutableStateOf(false) }
@@ -454,6 +471,8 @@ private fun HydraSusfsStealthCard(
         hideMounts = snap.hideMounts
         avcSpoof = snap.avcSpoof
         susfsLog = snap.logEnabled
+        syncProps = snap.syncProps
+        autoAdapt = snap.autoAdapt
         if (!loaded || snap.cmdline.isNotEmpty()) {
             cmdlineInput = snap.cmdline
         }
@@ -583,6 +602,88 @@ private fun HydraSusfsStealthCard(
                 }
             }
 
+            SwitchItem(
+                icon = Icons.Outlined.VerifiedUser,
+                title = "属性与内核一致性联锁",
+                summary = "联动 resetprop 自动修正 ro.boot.* Verified Boot 属性，防止前后端不一致",
+                checked = syncProps,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) { checked ->
+                scope.launch(Dispatchers.IO) {
+                    val ok = setSusfsSyncProps(checked)
+                    val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                    withContext(Dispatchers.Main) {
+                        status = refreshed
+                        if (ok) syncProps = checked
+                        Toast.makeText(
+                            context,
+                            if (ok) "属性联锁配置已保存并同步" else "更新属性联锁失败",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        onStealthStateChanged()
+                    }
+                }
+            }
+
+            SwitchItem(
+                icon = Icons.Outlined.AutoAwesome,
+                title = "模块隐蔽自动适配",
+                summary = "扫描已启用模块的 zygisk/*.so 与 hydra_stealth.conf，禁用或卸载自动清理（托管: ${status.autoPaths.size} 路径 / ${status.autoMaps.size} Map）",
+                checked = autoAdapt,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) { checked ->
+                scope.launch(Dispatchers.IO) {
+                    val ok = setSusfsAutoAdapt(checked)
+                    val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                    withContext(Dispatchers.Main) {
+                        status = refreshed
+                        if (ok) autoAdapt = checked
+                        Toast.makeText(
+                            context,
+                            if (ok) "模块自动适配已更新" else "更新模块自动适配失败",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                        onStealthStateChanged()
+                    }
+                }
+            }
+
+            if (status.conflicts.isNotEmpty()) {
+                Text(
+                    text = "模块冲突提示: ${status.conflicts.joinToString("; ")}",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
+                )
+            }
+
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp)
+            ) {
+                LiquidTonalButton(
+                    onClick = {
+                        scope.launch(Dispatchers.IO) {
+                            val ok = applySusfsAutoAdapt()
+                            val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                            withContext(Dispatchers.Main) {
+                                status = refreshed
+                                Toast.makeText(
+                                    context,
+                                    if (ok) "已扫描并更新托管隐蔽规则 (${refreshed.autoPaths.size} 路径 / ${refreshed.autoMaps.size} Map)" else "模块扫描失败",
+                                    Toast.LENGTH_SHORT
+                                ).show()
+                                onStealthStateChanged()
+                            }
+                        }
+                    }
+                ) { Text("立即扫描模块") }
+            }
+
             Column(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -621,8 +722,26 @@ private fun HydraSusfsStealthCard(
                         }
                     ) { Text("应用伪装") }
                     LiquidTonalButton(
+                        onClick = {
+                            scope.launch(Dispatchers.IO) {
+                                val generated = generateAutoSusfsCmdline(apply = true)
+                                val refreshed = runCatching { getHydraSusfsStatus() }.getOrDefault(status)
+                                withContext(Dispatchers.Main) {
+                                    status = refreshed
+                                    if (generated.isNotEmpty()) cmdlineInput = generated
+                                    Toast.makeText(
+                                        context,
+                                        if (generated.isNotEmpty()) "已基于本机参数生成并同步绿色启动伪装" else "读取本机 /proc/cmdline 失败",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+                                    onStealthStateChanged()
+                                }
+                            }
+                        }
+                    ) { Text("自动生成") }
+                    LiquidTonalButton(
                         onClick = { cmdlineInput = VERIFIED_BOOT_GREEN_CMDLINE }
-                    ) { Text("绿色启动预设") }
+                    ) { Text("预设") }
                     LiquidTonalButton(
                         onClick = {
                             scope.launch(Dispatchers.IO) {

@@ -727,11 +727,16 @@ data class HydraSusfsStatus(
     val hideMounts: Boolean = false,
     val logEnabled: Boolean = false,
     val avcSpoof: Boolean = false,
+    val syncProps: Boolean = false,
+    val autoAdapt: Boolean = false,
     val cmdline: String = "",
     val unameRelease: String = "",
     val unameVersion: String = "",
     val paths: List<String> = emptyList(),
     val maps: List<String> = emptyList(),
+    val autoPaths: List<String> = emptyList(),
+    val autoMaps: List<String> = emptyList(),
+    val conflicts: List<String> = emptyList(),
 )
 
 suspend fun getHydraSusfsStatus(): HydraSusfsStatus = withContext(Dispatchers.IO) {
@@ -753,11 +758,16 @@ suspend fun getHydraSusfsStatus(): HydraSusfsStatus = withContext(Dispatchers.IO
         hideMounts = map["hide_mounts"] == "true",
         logEnabled = map["log"] == "true",
         avcSpoof = map["avc_spoof"] == "true",
+        syncProps = map["sync_props"] == "true",
+        autoAdapt = map["auto_adapt"] == "true",
         cmdline = map["cmdline"].orEmpty(),
         unameRelease = map["uname_release"].orEmpty(),
         unameVersion = map["uname_version"].orEmpty(),
         paths = map["paths"]?.split(';')?.filter { it.isNotBlank() } ?: emptyList(),
         maps = map["maps"]?.split(';')?.filter { it.isNotBlank() } ?: emptyList(),
+        autoPaths = map["auto_paths"]?.split(';')?.filter { it.isNotBlank() } ?: emptyList(),
+        autoMaps = map["auto_maps"]?.split(';')?.filter { it.isNotBlank() } ?: emptyList(),
+        conflicts = map["conflicts"]?.split(';')?.filter { it.isNotBlank() } ?: emptyList(),
     )
 }
 
@@ -775,6 +785,23 @@ fun setSusfsCmdline(value: String): Boolean =
 
 fun clearSusfsCmdline(): Boolean =
     execKsud("susfs spoof-cmdline --clear", newShell = true, globalMnt = true)
+
+fun generateAutoSusfsCmdline(apply: Boolean): String {
+    val cmd = if (apply) "${getKsuDaemonPath()} susfs auto-cmdline --apply" else "${getKsuDaemonPath()} susfs auto-cmdline"
+    return createRootShell(true).newJob().add(cmd).to(ArrayList<String>(), null).exec().out.lastOrNull()?.trim().orEmpty()
+}
+
+fun setSusfsSyncProps(enabled: Boolean): Boolean =
+    execKsud("susfs sync-props ${if (enabled) "on" else "off"}", newShell = true, globalMnt = true)
+
+fun syncSusfsPropsNow(): Boolean =
+    execKsud("susfs sync-props now", newShell = true, globalMnt = true)
+
+fun setSusfsAutoAdapt(enabled: Boolean): Boolean =
+    execKsud("susfs auto-adapt ${if (enabled) "on" else "off"}", newShell = true, globalMnt = true)
+
+fun applySusfsAutoAdapt(): Boolean =
+    execKsud("susfs auto-adapt apply", newShell = true, globalMnt = true)
 
 fun setSusfsUname(release: String, version: String = ""): Boolean =
     execKsud(
@@ -804,6 +831,106 @@ fun removeSusfsMap(path: String): Boolean =
 
 fun applySusfsStealth(): Boolean =
     execKsud("susfs apply", newShell = true, globalMnt = true)
+
+data class HydraKpmStagedModule(
+    val fileName: String,
+    val name: String = "",
+    val version: String = "",
+    val author: String = "",
+    val description: String = "",
+)
+
+data class HydraKpmStatus(
+    val beta: Boolean = true,
+    val runtimeSupported: Boolean = false,
+    val runtimeVersion: String = "",
+    val autoload: Boolean = false,
+    val staged: List<HydraKpmStagedModule> = emptyList(),
+)
+
+suspend fun getHydraKpmStatus(): HydraKpmStatus = withContext(Dispatchers.IO) {
+    val lines = createRootShell(true).newJob()
+        .add("${getKsuDaemonPath()} kpm status")
+        .to(ArrayList<String>(), null)
+        .exec()
+        .out
+    val map = mutableMapOf<String, String>()
+    val staged = mutableListOf<HydraKpmStagedModule>()
+    lines.forEach { line ->
+        if (line.startsWith("staged=")) {
+            val parts = line.split('|')
+            val kv = mutableMapOf<String, String>()
+            parts.forEach { part ->
+                val idx = part.indexOf('=')
+                if (idx > 0) kv[part.substring(0, idx).trim()] = part.substring(idx + 1).trim()
+            }
+            val fname = kv["staged"].orEmpty()
+            if (fname.isNotEmpty()) {
+                staged += HydraKpmStagedModule(
+                    fileName = fname,
+                    name = kv["name"].orEmpty().ifBlank { fname },
+                    version = kv["version"].orEmpty(),
+                    author = kv["author"].orEmpty(),
+                    description = kv["description"].orEmpty(),
+                )
+            }
+        } else {
+            val idx = line.indexOf('=')
+            if (idx > 0) map[line.substring(0, idx).trim()] = line.substring(idx + 1).trim()
+        }
+    }
+    HydraKpmStatus(
+        beta = true,
+        runtimeSupported = map["runtime_supported"] == "true",
+        runtimeVersion = map["runtime_version"].orEmpty(),
+        autoload = map["autoload"] == "true",
+        staged = staged,
+    )
+}
+
+fun storeKpmModule(path: String): Pair<Boolean, String> {
+    val err = ArrayList<String>()
+    val res = createRootShell(true).newJob()
+        .add("${getKsuDaemonPath()} kpm store ${path.shellQuote()}")
+        .to(ArrayList<String>(), err)
+        .exec()
+    return res.isSuccess to (res.out + err).joinToString("\n").trim()
+}
+
+fun removeKpmModule(name: String): Boolean =
+    execKsud("kpm remove ${name.shellQuote()}", newShell = true, globalMnt = true)
+
+fun loadKpmModule(path: String, args: String = ""): Pair<Boolean, String> {
+    val cmd = if (args.isBlank()) {
+        "${getKsuDaemonPath()} kpm load ${path.shellQuote()}"
+    } else {
+        "${getKsuDaemonPath()} kpm load ${path.shellQuote()} ${args.shellQuote()}"
+    }
+    val err = ArrayList<String>()
+    val res = createRootShell(true).newJob().add(cmd).to(ArrayList<String>(), err).exec()
+    return res.isSuccess to (res.out + err).joinToString("\n").trim()
+}
+
+fun unloadKpmModule(name: String): Pair<Boolean, String> {
+    val err = ArrayList<String>()
+    val res = createRootShell(true).newJob()
+        .add("${getKsuDaemonPath()} kpm unload ${name.shellQuote()}")
+        .to(ArrayList<String>(), err)
+        .exec()
+    return res.isSuccess to (res.out + err).joinToString("\n").trim()
+}
+
+fun controlKpmModule(name: String, args: String): Pair<Boolean, String> {
+    val err = ArrayList<String>()
+    val res = createRootShell(true).newJob()
+        .add("${getKsuDaemonPath()} kpm control ${name.shellQuote()} ${args.shellQuote()}")
+        .to(ArrayList<String>(), err)
+        .exec()
+    return res.isSuccess to (res.out + err).joinToString("\n").trim()
+}
+
+fun setKpmAutoload(enabled: Boolean): Boolean =
+    execKsud("kpm auto-load ${if (enabled) "on" else "off"}", newShell = true, globalMnt = true)
 
 fun getMetaModule(): String {
     return ShellUtils.fastCmd("${getKsuDaemonPath()} module metamodule")
