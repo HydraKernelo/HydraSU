@@ -91,6 +91,7 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("SUSFS auto-load failed: {e:#}");
     }
     crate::susfsd::init_stealth_on_boot();
+    crate::kpm::init_kpm_on_boot();
 
     if let Err(e) = handle_updated_modules() {
         warn!("handle updated modules failed: {e}");

@@ -87,11 +87,32 @@ sealed class ModuleRepoState {
 private const val PREFS_NAME = "module_repo_prefs"
 private const val KEY_JSON_URLS = "json_urls"
 private const val KEY_NON_FREE_ENABLED = "non_free_enabled"
+private const val KEY_MIRROR_PREFIX = "mirror_prefix"
 private const val DEFAULT_JSON_URL = "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next-Modules-Repo/refs/heads/main/modules.json"
 private const val NON_FREE_JSON_URL = "https://raw.githubusercontent.com/KernelSU-Next/KernelSU-Next-Modules-Repo/refs/heads/main/non_free_modules.json"
 private const val URL_SEPARATOR = "|||"
 private const val NET_CONNECT_TIMEOUT_MS = 15_000
 private const val NET_READ_TIMEOUT_MS = 15_000
+
+private fun loadMirrorPrefix(context: Context): String {
+    return getModuleRepoPrefs(context).getString(KEY_MIRROR_PREFIX, "")?.trim().orEmpty()
+}
+
+private fun saveMirrorPrefix(context: Context, prefix: String) {
+    getModuleRepoPrefs(context).edit().putString(KEY_MIRROR_PREFIX, prefix.trim()).apply()
+}
+
+private fun applyMirrorPrefix(rawUrl: String, prefix: String): String {
+    val p = prefix.trim()
+    if (p.isEmpty() || rawUrl.isEmpty()) return rawUrl
+    val normalized = if (p.endsWith("/")) p else "$p/"
+    if (rawUrl.startsWith(normalized)) return rawUrl
+    return if (rawUrl.startsWith("https://github.com/") || rawUrl.startsWith("https://raw.githubusercontent.com/")) {
+        normalized + rawUrl
+    } else {
+        rawUrl
+    }
+}
 
 private fun getModuleRepoPrefs(context: Context): SharedPreferences {
     return context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)
@@ -151,6 +172,7 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
 
     var jsonUrls by remember { mutableStateOf(loadJsonUrls(context)) }
     var nonFreeEnabled by remember { mutableStateOf(loadNonFreeEnabled(context)) }
+    var mirrorPrefix by remember { mutableStateOf(loadMirrorPrefix(context)) }
 
     // Repo manager dialog
     var showRepoManagerDialog by remember { mutableStateOf(false) }
@@ -180,7 +202,8 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
     suspend fun fetchModuleReposFromJson(jsonUrl: String): List<ModuleRepo> {
         return withContext(Dispatchers.IO) {
             try {
-                val conn = URL(jsonUrl).openConnection() as java.net.HttpURLConnection
+                val targetUrl = applyMirrorPrefix(jsonUrl, mirrorPrefix)
+                val conn = URL(targetUrl).openConnection() as java.net.HttpURLConnection
                 conn.connectTimeout = NET_CONNECT_TIMEOUT_MS
                 conn.readTimeout = NET_READ_TIMEOUT_MS
                 conn.setRequestProperty("User-Agent", "KernelSU-Next/${BuildConfig.VERSION_CODE}")
@@ -243,7 +266,7 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                             val releaseInfo = withContext(Dispatchers.IO) { fetchLatestReleaseInfo(baseModule.repoUrl) }
                             val updated = baseModule.copy(
                                 latestVersion = releaseInfo?.version ?: "null",
-                                downloadUrl = releaseInfo?.zipUrl ?: "",
+                                downloadUrl = applyMirrorPrefix(releaseInfo?.zipUrl ?: "", mirrorPrefix),
                                 stars = releaseInfo?.stars ?: -1,
                                 isLoading = false
                             )
@@ -272,7 +295,7 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
         }
     }
 
-    LaunchedEffect(jsonUrls, nonFreeEnabled) {
+    LaunchedEffect(jsonUrls, nonFreeEnabled, mirrorPrefix) {
         scope.launch { loadModules() }
     }
 
@@ -309,6 +332,37 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                                 saveNonFreeEnabled(context, enabled)
                             }
                         )
+                    }
+
+                    HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
+
+                    OutlinedTextField(
+                        value = mirrorPrefix,
+                        onValueChange = {
+                            mirrorPrefix = it
+                            saveMirrorPrefix(context, it)
+                        },
+                        label = { Text("GitHub 镜像加速前缀（可选，留空直连）") },
+                        placeholder = { Text("https://gh-proxy.com/") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth()
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(top = 4.dp, bottom = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp)
+                    ) {
+                        TextButton(onClick = {
+                            mirrorPrefix = "https://gh-proxy.com/"
+                            saveMirrorPrefix(context, mirrorPrefix)
+                        }) { Text("填入常用代理") }
+                        if (mirrorPrefix.isNotBlank()) {
+                            TextButton(onClick = {
+                                mirrorPrefix = ""
+                                saveMirrorPrefix(context, "")
+                            }) { Text("清空直连") }
+                        }
                     }
 
                     HorizontalDivider(modifier = Modifier.padding(vertical = 8.dp))
@@ -660,7 +714,7 @@ fun ModuleRepoScreen(navigator: DestinationsNavigator) {
                                             val fileName = "${selectedModule.name.replace(" ", "_")}_${selectedModule.latestVersion.replace("/", "_")}.zip"
                                             download(
                                                 context,
-                                                selectedModule.downloadUrl,
+                                                applyMirrorPrefix(selectedModule.downloadUrl, mirrorPrefix),
                                                 fileName,
                                                 context.getString(R.string.repo_download_progress, selectedModule.name)
                                             )

@@ -149,6 +149,12 @@ enum Commands {
         #[command(subcommand)]
         command: SusfsAction,
     },
+
+    /// Experimental Kernel Patch Module (KPM Beta) management
+    Kpm {
+        #[command(subcommand)]
+        command: KpmAction,
+    },
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -609,6 +615,69 @@ enum SusfsAction {
     Apply,
     /// Print active SUSFS state and persisted Hydra stealth configuration
     Status,
+    /// Generate Verified Boot green cmdline from local /proc/cmdline (optionally --apply)
+    AutoCmdline {
+        /// Persist and immediately apply generated cmdline via SUSFS
+        #[arg(long)]
+        apply: bool,
+    },
+    /// Sync ro.boot.* Verified Boot properties using resetprop (state/sync/status)
+    SyncProps {
+        /// "on", "off", "now", or "status"
+        action: String,
+    },
+    /// Scan or configure automatic module stealth adaptation (on/off/scan/apply)
+    AutoAdapt {
+        /// "on", "off", "scan", or "apply"
+        action: String,
+    },
+}
+
+#[derive(clap::Subcommand, Debug)]
+enum KpmAction {
+    /// Print KPM Beta runtime status and staged modules
+    Status,
+    /// Inspect .kpm.info metadata of a local .kpm file
+    Info {
+        /// Path to .kpm binary
+        file: String,
+    },
+    /// List loaded KPM modules from kernel runtime
+    List,
+    /// Copy and stage a verified .kpm file into /data/adb/hydra/kpm
+    Store {
+        /// Source .kpm file path
+        file: String,
+    },
+    /// Remove a staged .kpm file
+    Remove {
+        /// Staged module name
+        name: String,
+    },
+    /// Load a .kpm module into active KPM runtime
+    Load {
+        /// Path to .kpm binary
+        file: String,
+        /// Optional init args
+        args: Option<String>,
+    },
+    /// Unload a running .kpm module
+    Unload {
+        /// Loaded module name
+        name: String,
+    },
+    /// Send a control string to a running .kpm module
+    Control {
+        /// Loaded module name
+        name: String,
+        /// Control arguments
+        args: String,
+    },
+    /// Toggle experimental boot auto-load for staged .kpm modules (default off)
+    AutoLoad {
+        /// "on" or "off"
+        enabled: String,
+    },
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -971,6 +1040,24 @@ pub fn run() -> Result<()> {
             SusfsAction::RemoveMap { path } => susfsd::remove_map(&path),
             SusfsAction::Apply => susfsd::apply_saved_stealth(true),
             SusfsAction::Status => susfsd::show_status(),
+            SusfsAction::AutoCmdline { apply } => susfsd::auto_cmdline(apply),
+            SusfsAction::SyncProps { action } => susfsd::sync_props_cmd(&action),
+            SusfsAction::AutoAdapt { action } => susfsd::auto_adapt_cmd(&action),
+        },
+
+        Commands::Kpm { command } => match command {
+            KpmAction::Status => crate::kpm::status(),
+            KpmAction::Info { file } => crate::kpm::info(&file),
+            KpmAction::List => crate::kpm::list_loaded(),
+            KpmAction::Store { file } => crate::kpm::store(&file),
+            KpmAction::Remove { name } => crate::kpm::remove(&name),
+            KpmAction::Load { file, args } => crate::kpm::load(&file, args.as_deref()),
+            KpmAction::Unload { name } => crate::kpm::unload(&name),
+            KpmAction::Control { name, args } => crate::kpm::control(&name, &args),
+            KpmAction::AutoLoad { enabled } => {
+                let on = susfsd::parse_toggle_arg(&enabled)?;
+                crate::kpm::set_autoload(on)
+            }
         },
 
         Commands::Kernel { command } => match command {

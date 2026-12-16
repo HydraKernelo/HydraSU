@@ -1,0 +1,41 @@
+name: "Device Compatibility Report (机型适配反馈)"
+description: "Report GKI 2.0 device compatibility, LKM / SUSFS status, and test results"
+title: "[Compat]: "
+labels: ["compatibility"]
+body:
+  - type: input
+    id: device_model
+    attributes:
+      label: "Device Model / SoC"
+      placeholder: "e.g., Xiaomi 14 / Snapdragon 8 Gen 3"
+    validations:
+      required: true
+  - type: input
+    id: kernel_kmi
+    attributes:
+      label: "Android & KMI Version"
+      placeholder: "e.g., Android 15 / android14-6.1"
+    validations:
+      required: true
+  - type: input
+    id: hydrasu_ver
+    attributes:
+      label: "HydraSU Version"
+      placeholder: "e.g., v2.11 (40211)"
+    validations:
+      required: true
+  - type: textarea
+    id: diagnostics
+    attributes:
+      label: "Sanitized Diagnostics Report (脱敏诊断单)"
+      description: "Paste the Markdown report exported from Hydra tab (tokens are automatically stripped)"
+    validations:
+      required: true
+  - type: checkboxes
+    id: checks
+    attributes:
+      label: "Verified Capabilities"
+      options:
+        - label: "kernelsu.ko loaded & root grant works"
+        - label: "susfs_guard_lkm.ko active & hide-mounts works"
+        - label: "Standalone Console / WebUI bridge tested"

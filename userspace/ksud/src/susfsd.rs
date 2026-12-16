@@ -37,6 +37,10 @@ const CFG_UNAME_RELEASE: &str = "susfs_uname_release";
 const CFG_UNAME_VERSION: &str = "susfs_uname_version";
 const CFG_PATHS: &str = "susfs_paths";
 const CFG_MAPS: &str = "susfs_maps";
+const CFG_SYNC_PROPS: &str = "susfs_sync_props";
+const CFG_AUTO_ADAPT: &str = "susfs_auto_adapt";
+const CFG_AUTO_PATHS: &str = "auto_susfs_paths";
+const CFG_AUTO_MAPS: &str = "auto_susfs_maps";
 
 const ERR_CMD_NOT_SUPPORTED: i32 = 126;
 const AUTOLOAD_CONFIG_MODULE_ID: &str = "internal.ksud.susfsd";
@@ -190,6 +194,16 @@ pub fn load_if_autoload_enabled() -> Result<()> {
 }
 
 pub fn init_stealth_on_boot() {
+    if read_cfg(CFG_SYNC_PROPS).is_some_and(|v| v == "1") {
+        if let Err(error) = sync_verified_boot_props() {
+            warn!("Failed to sync Verified Boot props on boot: {error:#}");
+        }
+    }
+    if read_cfg(CFG_AUTO_ADAPT).is_some_and(|v| v == "1") {
+        if let Err(error) = scan_auto_adapt(true) {
+            warn!("Failed to auto-adapt module stealth rules on boot: {error:#}");
+        }
+    }
     if detected_susfs_version().is_none() {
         return;
     }
@@ -710,12 +724,19 @@ pub fn apply_saved_stealth(strict: bool) -> Result<()> {
             applied += 1;
         }
     }
-    for raw in read_cfg_lines(CFG_PATHS) {
+    let mut seen_paths = std::collections::BTreeSet::new();
+    for raw in read_cfg_lines(CFG_PATHS).into_iter().chain(read_cfg_lines(CFG_AUTO_PATHS)) {
+        if !seen_paths.insert(raw.clone()) {
+            continue;
+        }
         let (cmd, target) = if let Some(stripped) = raw.strip_prefix("loop:") {
             (CMD_SUSFS_ADD_SUS_PATH_LOOP, stripped.trim())
         } else {
             (CMD_SUSFS_ADD_SUS_PATH, raw.as_str())
         };
+        if target.is_empty() {
+            continue;
+        }
         if let Err(e) = send_path_cmd(cmd, target) {
             if strict { return Err(e); }
             warn!("SUSFS path '{target}' apply failed: {e:#}");
@@ -723,7 +744,11 @@ pub fn apply_saved_stealth(strict: bool) -> Result<()> {
             applied += 1;
         }
     }
-    for target in read_cfg_lines(CFG_MAPS) {
+    let mut seen_maps = std::collections::BTreeSet::new();
+    for target in read_cfg_lines(CFG_MAPS).into_iter().chain(read_cfg_lines(CFG_AUTO_MAPS)) {
+        if !seen_maps.insert(target.clone()) {
+            continue;
+        }
         if let Err(e) = send_path_cmd(CMD_SUSFS_ADD_SUS_MAP, &target) {
             if strict { return Err(e); }
             warn!("SUSFS map '{target}' apply failed: {e:#}");
@@ -736,22 +761,317 @@ pub fn apply_saved_stealth(strict: bool) -> Result<()> {
     Ok(())
 }
 
+pub fn auto_cmdline(apply: bool) -> Result<()> {
+    let raw = fs::read_to_string("/proc/cmdline").context("Failed to read /proc/cmdline")?;
+    let mut tokens = Vec::new();
+    let mut has_vb_state = false;
+    let mut has_vb_device = false;
+    let mut has_flash_locked = false;
+
+    for tok in raw.split_whitespace() {
+        if tok.starts_with("androidboot.verifiedbootstate=") {
+            tokens.push("androidboot.verifiedbootstate=green".to_string());
+            has_vb_state = true;
+        } else if tok.starts_with("androidboot.vbmeta.device_state=") {
+            tokens.push("androidboot.vbmeta.device_state=locked".to_string());
+            has_vb_device = true;
+        } else if tok.starts_with("androidboot.flash.locked=") {
+            tokens.push("androidboot.flash.locked=1".to_string());
+            has_flash_locked = true;
+        } else if tok.starts_with("androidboot.warranty_bit=") {
+            tokens.push("androidboot.warranty_bit=0".to_string());
+        } else if tok.starts_with("androidboot.veritymode=") {
+            tokens.push("androidboot.veritymode=enforcing".to_string());
+        } else {
+            tokens.push(tok.to_string());
+        }
+    }
+
+    if !has_vb_state {
+        tokens.push("androidboot.verifiedbootstate=green".to_string());
+    }
+    if !has_vb_device {
+        tokens.push("androidboot.vbmeta.device_state=locked".to_string());
+    }
+    if !has_flash_locked {
+        tokens.push("androidboot.flash.locked=1".to_string());
+    }
+
+    let generated = tokens.join(" ");
+    if apply {
+        set_cmdline(Some(&generated), false)?;
+    }
+    println!("{generated}");
+    Ok(())
+}
+
+pub fn sync_verified_boot_props() -> Result<usize> {
+    use prop_rs_android::resetprop::ResetProp;
+    use prop_rs_android::sys_prop;
+
+    sys_prop::init().context("Failed to initialize system property API")?;
+    let rp = ResetProp {
+        skip_svc: true,
+        persistent: false,
+        persist_only: false,
+        verbose: false,
+        show_context: false,
+        rebuild: false,
+    };
+
+    let targets = [
+        ("ro.boot.verifiedbootstate", "green"),
+        ("ro.boot.vbmeta.device_state", "locked"),
+        ("ro.boot.flash.locked", "1"),
+        ("ro.boot.warranty_bit", "0"),
+        ("ro.boot.veritymode", "enforcing"),
+        ("sys.oem_unlock_allowed", "0"),
+    ];
+    let mut updated = 0usize;
+    for (key, desired) in targets {
+        if let Some(current) = rp.get(key) {
+            if current.trim() != desired {
+                rp.set(key, desired)
+                    .with_context(|| format!("Failed to sync {key}"))?;
+                updated += 1;
+            }
+        }
+    }
+    Ok(updated)
+}
+
+pub fn sync_props_cmd(action: &str) -> Result<()> {
+    match action.trim().to_ascii_lowercase().as_str() {
+        "on" | "enable" | "1" | "true" => {
+            write_cfg(CFG_SYNC_PROPS, "1")?;
+            let changed = sync_verified_boot_props()?;
+            println!("sync_props=true (updated={changed})");
+            Ok(())
+        }
+        "off" | "disable" | "0" | "false" => {
+            write_cfg(CFG_SYNC_PROPS, "0")?;
+            println!("sync_props=false");
+            Ok(())
+        }
+        "now" | "sync" => {
+            let changed = sync_verified_boot_props()?;
+            println!("synced_props={changed}");
+            Ok(())
+        }
+        "status" => {
+            println!("sync_props={}", read_cfg(CFG_SYNC_PROPS).is_some_and(|v| v == "1"));
+            Ok(())
+        }
+        other => Err(anyhow!("Unknown sync-props action '{other}' (expected on/off/now/status)")),
+    }
+}
+
+fn collect_so_maps(dir: &Path, maps: &mut std::collections::BTreeSet<String>) {
+    let Ok(entries) = fs::read_dir(dir) else {
+        return;
+    };
+    for entry in entries.flatten() {
+        let p = entry.path();
+        if p.is_file() && p.extension().and_then(|s| s.to_str()) == Some("so") {
+            if let Some(s) = p.to_str() {
+                maps.insert(s.to_string());
+            }
+        }
+    }
+}
+
+fn scan_auto_adapt(write_files: bool) -> Result<(Vec<String>, Vec<String>, Vec<String>, bool)> {
+    let mod_root = Path::new(crate::defs::MODULE_DIR);
+    let mut paths = std::collections::BTreeSet::new();
+    let mut maps = std::collections::BTreeSet::new();
+    let mut conflicts = Vec::new();
+    let mut metamodules = Vec::new();
+    let mut system_modules = Vec::new();
+    let mut require_hide_mounts = false;
+
+    if let Ok(entries) = fs::read_dir(mod_root) {
+        for entry in entries.flatten() {
+            let dir = entry.path();
+            if !dir.is_dir() {
+                continue;
+            }
+            if dir.join("disable").exists() || dir.join("remove").exists() {
+                continue;
+            }
+            let id = entry.file_name().to_string_lossy().to_string();
+            let prop_text = fs::read_to_string(dir.join("module.prop")).unwrap_or_default();
+            let is_meta = prop_text.lines().any(|line| {
+                let l = line.trim();
+                l == "metamodule=1" || l == "metamodule=true"
+            });
+            if is_meta {
+                metamodules.push(id.clone());
+            }
+            if dir.join("system").is_dir() && !is_meta {
+                system_modules.push(id.clone());
+            }
+
+            // 1. Declarative module stealth manifest: hydra_stealth.conf
+            let conf_path = dir.join("hydra_stealth.conf");
+            if let Ok(conf) = fs::read_to_string(&conf_path) {
+                for raw in conf.lines() {
+                    let line = raw.trim();
+                    if line.is_empty() || line.starts_with('#') {
+                        continue;
+                    }
+                    if let Some((k, v)) = line.split_once('=') {
+                        let vals = v.split(',').map(str::trim).filter(|s| !s.is_empty());
+                        match k.trim() {
+                            "hide_paths" => {
+                                for p in vals {
+                                    paths.insert(p.to_string());
+                                }
+                            }
+                            "hide_path_loops" => {
+                                for p in vals {
+                                    paths.insert(format!("loop:{p}"));
+                                }
+                            }
+                            "hide_maps" => {
+                                for p in vals {
+                                    maps.insert(p.to_string());
+                                }
+                            }
+                            "require_hide_mounts" => {
+                                if matches!(v.trim().to_ascii_lowercase().as_str(), "1" | "true" | "on") {
+                                    require_hide_mounts = true;
+                                }
+                            }
+                            _ => {}
+                        }
+                    }
+                }
+            }
+
+            // 2. Automatic detection of zygisk/.so payloads under active modules
+            let zygisk_dir = dir.join("zygisk");
+            if zygisk_dir.is_dir() {
+                if let Some(s) = dir.to_str() {
+                    paths.insert(s.to_string());
+                }
+                collect_so_maps(&zygisk_dir, &mut maps);
+                require_hide_mounts = true;
+            }
+        }
+    }
+
+    if metamodules.len() > 1 {
+        conflicts.push(format!("Multiple metamodules enabled: {}", metamodules.join(", ")));
+    }
+    if !system_modules.is_empty() && metamodules.is_empty() {
+        conflicts.push(format!(
+            "Modules modifying system/ without an active metamodule: {}",
+            system_modules.join(", ")
+        ));
+    }
+
+    let path_vec: Vec<String> = paths.into_iter().collect();
+    let map_vec: Vec<String> = maps.into_iter().collect();
+
+    if write_files {
+        write_cfg_lines(CFG_AUTO_PATHS, &path_vec)?;
+        write_cfg_lines(CFG_AUTO_MAPS, &map_vec)?;
+        if require_hide_mounts && read_cfg(CFG_HIDE_MOUNTS).is_none() {
+            let _ = write_cfg(CFG_HIDE_MOUNTS, "1");
+        }
+    }
+
+    Ok((path_vec, map_vec, conflicts, require_hide_mounts))
+}
+
+pub fn auto_adapt_cmd(action: &str) -> Result<()> {
+    match action.trim().to_ascii_lowercase().as_str() {
+        "on" | "enable" | "1" | "true" => {
+            write_cfg(CFG_AUTO_ADAPT, "1")?;
+            let (p, m, c, _) = scan_auto_adapt(true)?;
+            if detected_susfs_version().is_some() {
+                let _ = apply_saved_stealth(false);
+            }
+            println!(
+                "auto_adapt=true paths={} maps={} conflicts={}",
+                p.len(),
+                m.len(),
+                c.len()
+            );
+            Ok(())
+        }
+        "off" | "disable" | "0" | "false" => {
+            write_cfg(CFG_AUTO_ADAPT, "0")?;
+            remove_cfg(CFG_AUTO_PATHS);
+            remove_cfg(CFG_AUTO_MAPS);
+            println!("auto_adapt=false (cleared managed rules)");
+            Ok(())
+        }
+        "scan" => {
+            let (p, m, c, req_hm) = scan_auto_adapt(false)?;
+            println!("paths={}", p.len());
+            for entry in &p {
+                println!("path={entry}");
+            }
+            println!("maps={}", m.len());
+            for entry in &m {
+                println!("map={entry}");
+            }
+            println!("require_hide_mounts={req_hm}");
+            println!("conflicts={}", c.len());
+            for entry in &c {
+                println!("conflict={entry}");
+            }
+            Ok(())
+        }
+        "apply" => {
+            let (p, m, c, _) = scan_auto_adapt(true)?;
+            if detected_susfs_version().is_some() {
+                apply_saved_stealth(false)?;
+            }
+            println!(
+                "auto_adapt applied: paths={} maps={} conflicts={}",
+                p.len(),
+                m.len(),
+                c.len()
+            );
+            Ok(())
+        }
+        other => Err(anyhow!("Unknown auto-adapt action '{other}' (expected on/off/scan/apply)")),
+    }
+}
+
 pub fn show_status() -> Result<()> {
     let ver = detected_susfs_version().unwrap_or_default();
     let hide_mounts = read_cfg(CFG_HIDE_MOUNTS).is_some_and(|v| v == "1");
     let log_enabled = read_cfg(CFG_LOG).is_some_and(|v| v == "1");
     let avc_spoof = read_cfg(CFG_AVC_SPOOF).is_some_and(|v| v == "1");
+    let sync_props = read_cfg(CFG_SYNC_PROPS).is_some_and(|v| v == "1");
+    let auto_adapt = read_cfg(CFG_AUTO_ADAPT).is_some_and(|v| v == "1");
     let cmdline = read_cfg(CFG_CMDLINE).unwrap_or_default();
     let uname_rel = read_cfg(CFG_UNAME_RELEASE).unwrap_or_default();
     let uname_ver = read_cfg(CFG_UNAME_VERSION).unwrap_or_default();
     let paths = read_cfg_lines(CFG_PATHS);
     let maps = read_cfg_lines(CFG_MAPS);
+    let (scan_paths, scan_maps, conflicts, _) = scan_auto_adapt(false).unwrap_or_default();
+    let auto_paths = if auto_adapt {
+        read_cfg_lines(CFG_AUTO_PATHS)
+    } else {
+        scan_paths
+    };
+    let auto_maps = if auto_adapt {
+        read_cfg_lines(CFG_AUTO_MAPS)
+    } else {
+        scan_maps
+    };
 
     println!("supported={}", !ver.is_empty());
     println!("version={ver}");
     println!("hide_mounts={hide_mounts}");
     println!("log={log_enabled}");
     println!("avc_spoof={avc_spoof}");
+    println!("sync_props={sync_props}");
+    println!("auto_adapt={auto_adapt}");
     println!("cmdline_len={}", cmdline.len());
     println!("cmdline={cmdline}");
     println!("uname_release={uname_rel}");
@@ -760,5 +1080,11 @@ pub fn show_status() -> Result<()> {
     println!("paths={}", paths.join(";"));
     println!("map_count={}", maps.len());
     println!("maps={}", maps.join(";"));
+    println!("auto_path_count={}", auto_paths.len());
+    println!("auto_paths={}", auto_paths.join(";"));
+    println!("auto_map_count={}", auto_maps.len());
+    println!("auto_maps={}", auto_maps.join(";"));
+    println!("conflict_count={}", conflicts.len());
+    println!("conflicts={}", conflicts.join(";"));
     Ok(())
 }

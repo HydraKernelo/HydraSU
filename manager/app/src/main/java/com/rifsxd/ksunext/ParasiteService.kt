@@ -664,6 +664,42 @@ class ParasiteService : Service() {
         else -> "application/octet-stream"
     }
 
+    private fun injectWebUiBridge(id: String, rel: String, bytes: ByteArray): ByteArray {
+        val lo = rel.lowercase()
+        if (!lo.endsWith(".html") && !lo.endsWith(".htm")) return bytes
+        val html = bytes.toString(Charsets.UTF_8)
+        if (html.contains("__7K_MODULE__") || html.contains("modbridge.js")) return bytes
+        val modDir = "/data/adb/modules/$id"
+        val propOut = Shell.cmd("cat '$modDir/module.prop' 2>/dev/null").exec().out
+        val props = HashMap<String, String>()
+        for (line in propOut) {
+            val idx = line.indexOf('=')
+            if (idx > 0) props[line.substring(0, idx).trim()] = line.substring(idx + 1).trim()
+        }
+        val modJson = JSONObject()
+            .put("id", id)
+            .put("name", props["name"] ?: id)
+            .put("version", props["version"] ?: "")
+            .put("versionCode", props["versionCode"] ?: "")
+            .put("author", props["author"] ?: "")
+            .put("description", props["description"] ?: "")
+            .put("moduleDir", modDir)
+            .toString()
+        val hydraJson = JSONObject()
+            .put("version", "2.11")
+            .put("mode", "parasite")
+            .put("stealth", true)
+            .toString()
+        val shim = "\n<script>window.__7K_BASE__=\"\";window.__7K_MODULE__=$modJson;window.hydra=$hydraJson;</script>\n<script src=\"/a/modbridge.js\"></script>\n"
+        val headIdx = html.indexOf("</head>", ignoreCase = true)
+        val out = if (headIdx >= 0) {
+            html.substring(0, headIdx) + shim + html.substring(headIdx)
+        } else {
+            shim + html
+        }
+        return out.toByteArray(Charsets.UTF_8)
+    }
+
     private fun apiModWeb(path: String): Triple<Int, String, ByteArray> {
         val mw = path.removePrefix("/modweb/").trimStart('/')
         val id = mw.substringBefore("/")
@@ -675,7 +711,7 @@ class ParasiteService : Service() {
         }
         val bytes = readRootFileBytes("/data/adb/modules/$id/webroot/$rel")
             ?: return Triple(404, "application/json", """{"error":"not found"}""".toByteArray())
-        return Triple(200, mimeForPath(rel.lowercase()), bytes)
+        return Triple(200, mimeForPath(rel.lowercase()), injectWebUiBridge(id, rel, bytes))
     }
 
     private fun apiModuleIcon(q: String): Triple<Int, String, ByteArray> {

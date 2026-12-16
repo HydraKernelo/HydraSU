@@ -1,0 +1,25 @@
+name: "Community Stealth Preset Submission (隐蔽规则投稿)"
+description: "Submit a verified SUSFS / Bootconfig / pathhide preset JSON for the community catalog"
+title: "[Preset]: "
+labels: ["enhancement"]
+body:
+  - type: input
+    id: preset_name
+    attributes:
+      label: "Preset Name & Target Scenario"
+      placeholder: "e.g., HyperOS 2.0 Everyday Stealth"
+    validations:
+      required: true
+  - type: textarea
+    id: preset_json
+    attributes:
+      label: "Exported HydraSU Stealth Preset JSON (Sanitized)"
+      description: "Make sure no personal token, serial, or private paths remain before posting."
+      render: json
+    validations:
+      required: true
+  - type: textarea
+    id: notes
+    attributes:
+      label: "Notes & Caveats"
+      placeholder: "Any ROM-specific requirements or side effects"
