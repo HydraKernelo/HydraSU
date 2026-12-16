@@ -4,7 +4,7 @@
 
 [官方网站](https://hydrasu.bot.cd/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
 
-> 当前正式版本：`v2.08`（`versionCode: 40208`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
+> 当前主线开发版本：`v2.11`（`versionCode: 40211`，分支 `dev`）· 稳定 Release 基准：`v2.08`（`40208`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
 
 ---
 
@@ -42,15 +42,21 @@
 
 ### 双模式浏览器控制台
 - **寄生工作台**：在管理器进程内托管 `http://127.0.0.1:38214/` 本地控制台（Token 路径鉴权，支持 PWA 添加至主屏），完整提供状态概览、超级用户授权、模块管理与日志查看；开关关闭后即刻停服并拦截自启拉起。
-- **极致隐藏 · 无管理器模式**：设置页 4 步向导一键自动刷入 `AutoStart v2.5`（含 MIUI 冻结豁免与双模式互斥仲裁）与 `Standalone Console v3.2`（自带独立 busybox HTTP 服务）；重启并复制持久化密钥（`/data/adb/hydra/token`）后即可彻底卸载管理器 App，从桌面、应用列表与包名扫描中全面消失，直接通过任意浏览器管理 Root。
+- **极致隐藏 · 无管理器模式**：独立 `Hydra` 页向导一键刷入 `AutoStart v2.5`（含 MIUI 冻结豁免与双模式互斥仲裁）与 `Standalone Console v3.4`（自带 busybox HTTP + `/modweb/` WebUI 兼容垫片自动注入）；重启并复制持久化密钥（`/data/adb/hydra/token`）后即可彻底卸载管理器 App，直接通过浏览器管理 Root 与模块。
 - 二者在系统层互斥，避免端口与服务抢占冲突。
 
 ### 原生液态玻璃界面与多源更新检测
 - **原生液态玻璃 UI**：基于 Jetpack Compose 与 Android AGSL 着色器实现原生折射液态玻璃视觉效果，支持浅色、暗色与 AMOLED 纯黑主题。
 - **主页 LKM 与多源 APK 更新检测**：主页自动对比当前运行的 LKM 版本与 APK 内置版本，落后时直接提示刷入新版 LKM；内置 GitHub API、镜像代理（`gh-proxy.com` / `ghfast.top`）及 jsDelivr 多源更新检查，优化国内网络可用性。
 
-### 模块生态兼容
-- 原生支持标准 KernelSU Magic Mount 模块格式，完整兼容模块图标、`action.sh` 与 WebUI。
+### 模块生态兼容与自动适配（v2.09–v2.11）
+- **零改动兼容上游与模块 WebUI**：原生支持标准 KernelSU Magic Mount 与 Metamodule；寄生工作台与 `Standalone Console v3.4` 会在 `/modweb/<id>/` 自动注入 `modbridge.js` 与 `window.hydra`，第三方模块无需单独适配即可直接在浏览器打开 WebUI。
+- **独立 `Hydra` 标签页与 SUSFS 内核隐蔽引擎**：
+  - 底部第 5 个专属 `Hydra` 标签页集中管理隐蔽状态、健康体检、内核级 `uname` / `pathhide` 与 `SUSFS v2.3.0` 控制（`hide-mounts`、`AVC` 日志伪装、`Bootconfig/Cmdline` 本机脱敏绿色预设、自定义 `sus_path` / `sus_map`），支持开机自动重放与 `resetprop` 一致性联锁对齐 `ro.boot.*`。
+  - **模块自动适配**：自动扫描已启用模块的 `hydra_stealth.conf`（可选声明）及 `zygisk/*.so` 动态库生成托管规则，模块禁用或卸载后自动清理零残留，并检测 Metamodule 冲突。
+- **社区配置订阅、仓库镜像与 KPM（Beta）**：
+  - 支持隐蔽规则 JSON 脱敏导出 / URL 订阅（带变更预览与一键回滚快照）、一键复制脱敏 Markdown 诊断报告，以及模块仓库可选 GitHub 镜像加速前缀；
+  - 新增 **`KPM 内核补丁模块 (Beta)`** 管理面板（`ksud kpm`），支持 `.kpm` 文件 ELF64 元数据解析、`/data/adb/hydra/kpm/` 本地托管、标准 KernelPatch SuperCall 探测及控制指令（开机自启默认关闭，安全模式自动跳过）。
 
 ---
 
@@ -74,7 +80,7 @@
 | 管理器 App | 保留 | 可彻底卸载删除 |
 | 服务提供方 | 管理器进程内本地服务 | 独立控制台模块（自带 busybox HTTP） |
 | 桌面与包名痕迹 | 保留（可配合隐藏桌面图标） | 无应用列表与包名扫描痕迹 |
-| 核心组件 | 管理器内置服务 | `AutoStart v2.5` + `Standalone Console v3.2` |
+| 核心组件 | 管理器内置服务 | `AutoStart v2.5` + `Standalone Console v3.4` |
 | 适用场景 | 日常高频使用 | 交机、强包名扫描与极致隐蔽场景 |
 
 - **开启寄生工作台**：设置 → 开启「寄生工作台」→ 复制完整 Token 访问地址 → 在浏览器打开或添加至主屏幕。
@@ -108,11 +114,12 @@ git checkout dev
 
 ## 演进路线
 
-下一阶段重点围绕三项工作推进（详细排期与技术方案见 [ROADMAP.md](ROADMAP.md)）：
+详细演进记录与路线规划如下（见 [ROADMAP.md](ROADMAP.md)）：
 
-1. **`v2.09`**：深度修复寄生工作台与 `Standalone Console` 模块/授权解析、`/modweb/` 路由与 `ksud` 协议兼容问题，并将 HydraSU 自研能力拆分至独立 **`Hydra`** 底部特色功能页。
-2. **`v2.10`**：参考 SukiSU-Ultra 与官方 KernelSU，补充纯 LKM 模式下的 cmdline 伪装、全链路路径隐藏扩展、动态挂载授权同步与自定义 Umount 列表。
-3. **`v2.11`**：液态玻璃高刷渲染优化、一键配置迁移备份与 CI 构建流水线解耦。
+1. **`v2.09`（已完成）**：修复寄生工作台与 `Standalone Console v3.3` 模块/授权/WebUI 协议，将 Hydra 自研隐蔽与控制台能力拆分为底部第 5 个独立 `Hydra` 标签页。
+2. **`v2.10`（已完成）**：在 `ksud susfs` 与 `Hydra` 页接入完整 SUSFS 隐蔽控制（挂载隐藏、AVC 伪装、Cmdline 伪装、路径/Map 规则持久化与开机重放），APK 产物命名统一切换为 `HydraSU_*`。
+3. **`v2.11`（已完成）**：落地 SUSFS + `resetprop` 一致性联锁、模块自动适配与 WebUI 垫片（控制台 `v3.4`）、社区规则订阅与脱敏诊断导出、仓库镜像加速，以及 **`KPM (Beta)`** 支持。
+4. **`v2.12`（下一站）**：全量中英文双语国际化、模块刷入前安全预检、官方静态社区规则源与回归测试套件。
 
 ---
 
