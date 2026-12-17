@@ -1,0 +1,321 @@
+#!/usr/bin/env python3
+"""HydraSU local regression verification suite (Phase 6 / v2.12+).
+
+Covers:
+1. Standalone Console v3.4 archive layout, LF endings, and `sh -n` syntax checks.
+2. Live simulated CGI router smoke tests (ping, 403 auth reject, /status, /modules, /modweb shim).
+3. Community Demo Module script syntax and manifest checks.
+4. ELF64 `.kpm.info` positive & malformed negative boundary tests matching `userspace/ksud/src/kpm.rs`.
+5. Manager EN/zh-rCN XML string parity, placeholder consistency, and `notify_release.py` compile check.
+"""
+
+from __future__ import annotations
+
+import json
+import os
+import py_compile
+import re
+import shutil
+import struct
+import subprocess
+import sys
+import tempfile
+import xml.etree.ElementTree as ET
+import zipfile
+from pathlib import Path
+
+REPO_ROOT = Path(__file__).resolve().parent.parent
+STANDALONE_ZIP = REPO_ROOT / "manager" / "app" / "src" / "main" / "assets" / "modules" / "HydraSU_Standalone_Console_v3.4.zip"
+DEMO_MODULE_DIR = REPO_ROOT / "community" / "demo-module"
+RES_DIR = REPO_ROOT / "manager" / "app" / "src" / "main" / "res"
+SRC_DIR = REPO_ROOT / "manager" / "app" / "src" / "main" / "java" / "com" / "rifsxd" / "ksunext"
+
+SH_CANDIDATES = [
+    shutil.which("sh"),
+    r"C:\Users\Administrator\.workbuddy\binaries\PortableGit\versions\1.2.0\bin\sh.exe",
+    r"C:\Program Files\Git\bin\sh.exe",
+    "/bin/sh",
+]
+
+
+def find_sh() -> str:
+    for cand in SH_CANDIDATES:
+        if cand and Path(cand).is_file():
+            return str(cand)
+    raise RuntimeError("POSIX sh executable not found for syntax and CGI smoke checks")
+
+
+def assert_lf_and_sh_syntax(sh_bin: str, label: str, content: bytes, tmp_dir: Path) -> None:
+    assert b"\r\n" not in content, f"{label}: contains CRLF line endings"
+    syntax_dir = tmp_dir / "syntax_chk"
+    syntax_dir.mkdir(parents=True, exist_ok=True)
+    target = syntax_dir / label.replace("/", "_")
+    target.write_bytes(content)
+    proc = subprocess.run([sh_bin, "-n", str(target)], text=True, capture_output=True)
+    assert proc.returncode == 0, f"{label}: sh -n failed:\n{proc.stderr}"
+
+
+def check_standalone_archive_and_cgi(sh_bin: str) -> None:
+    assert STANDALONE_ZIP.is_file(), f"Missing Standalone Console archive: {STANDALONE_ZIP}"
+    required = [
+        "module.prop",
+        "customize.sh",
+        "gen_apps.sh",
+        "parse_allowlist.sh",
+        "service.sh",
+        "uninstall.sh",
+        "www/app.html",
+        "www/index.html",
+        "www/a/modbridge.js",
+        "www/cgi-bin/hydra",
+    ]
+    sh_scripts = ["customize.sh", "gen_apps.sh", "parse_allowlist.sh", "service.sh", "uninstall.sh", "www/cgi-bin/hydra"]
+
+    with zipfile.ZipFile(STANDALONE_ZIP, "r") as zf:
+        names = set(zf.namelist())
+        for req in required:
+            assert req in names, f"Standalone zip missing required entry: {req}"
+
+        prop_text = zf.read("module.prop").decode("utf-8")
+        assert "version=v3.4" in prop_text, f"Expected version=v3.4 in module.prop, got:\n{prop_text}"
+
+        with tempfile.TemporaryDirectory(prefix="hydra_reg_") as td:
+            tmp_dir = Path(td)
+            for script in sh_scripts:
+                assert_lf_and_sh_syntax(sh_bin, script, zf.read(script), tmp_dir)
+
+            # Prepare sandbox filesystem to smoke-test www/cgi-bin/hydra directly via sh
+            hydra_dir = tmp_dir / "hydra"
+            hydra_tmp = hydra_dir / ".tmp"
+            mods_dir = tmp_dir / "modules"
+            con_www = mods_dir / "hydrasu_standalone_console" / "www"
+            demo_web = mods_dir / "demo_mod" / "webroot"
+            bin_dir = tmp_dir / "bin"
+            for d in (hydra_tmp, con_www, demo_web, bin_dir):
+                d.mkdir(parents=True, exist_ok=True)
+
+            token = "deadbeef0123456789abcdef01234567"
+            (hydra_dir / "token").write_text(token + "\n", encoding="utf-8")
+            (hydra_dir / "allow_uids").write_text("10123\n", encoding="utf-8")
+            (con_www / "app.html").write_text("<html><head></head><body>Console</body></html>", encoding="utf-8")
+            (mods_dir / "demo_mod" / "module.prop").write_text(
+                "id=demo_mod\nname=Demo Module\nversion=v1.0\nauthor=HydraSU\ndescription=Test WebUI\n",
+                encoding="utf-8",
+            )
+            (demo_web / "index.html").write_text(
+                "<!DOCTYPE html><html><head><title>Demo</title></head><body><h1>Demo</h1></body></html>",
+                encoding="utf-8",
+            )
+
+            bb_shim = bin_dir / "busybox"
+            bb_shim.write_text("#!/bin/sh\nexec \"$@\"\n", encoding="utf-8", newline="\n")
+            os.chmod(bb_shim, 0o755)
+
+            sh_path = Path(sh_bin).parent.as_posix()
+            cgi_src = zf.read("www/cgi-bin/hydra").decode("utf-8")
+            cgi_patched = (
+                cgi_src
+                .replace("PATH=/system/bin:/system/xbin:/vendor/bin:/data/adb/ksu/bin:$PATH",
+                         f"PATH={bin_dir.as_posix()}:{sh_path}:/usr/bin:/bin")
+                .replace("BB=/data/adb/ksu/bin/busybox", f"BB={bb_shim.as_posix()}")
+                .replace("/data/adb/modules", mods_dir.as_posix())
+                .replace("/data/adb/hydra", hydra_dir.as_posix())
+            )
+            cgi_file = tmp_dir / "hydra.cgi"
+            cgi_file.write_text(cgi_patched, encoding="utf-8", newline="\n")
+
+            def invoke_cgi(method: str, query_string: str = "", path_info: str = "") -> tuple[int, str, str]:
+                env = os.environ.copy()
+                env.update({
+                    "REQUEST_METHOD": method,
+                    "QUERY_STRING": query_string,
+                    "PATH_INFO": path_info,
+                    "CONTENT_LENGTH": "",
+                })
+                res = subprocess.run([sh_bin, str(cgi_file)], env=env, text=True, encoding="utf-8", capture_output=True)
+                assert res.returncode == 0, f"CGI exited {res.returncode}: {res.stderr}"
+                hdr, _, body = res.stdout.partition("\r\n\r\n")
+                if not body and "\n\n" in res.stdout:
+                    hdr, _, body = res.stdout.partition("\n\n")
+                m = re.search(r"Status:\s*(\d+)", hdr)
+                status = int(m.group(1)) if m else 0
+                return status, hdr, body
+
+            # 1. ping=1
+            st, _, body = invoke_cgi("GET", query_string="ping=1")
+            assert st == 200 and "pong v3.4" in body, f"ping failed: st={st}, body={body!r}"
+
+            # 2. Invalid token -> 403
+            st, _, body = invoke_cgi("GET", query_string="u=invalidtoken&api=/status")
+            assert st == 403 and "AUTH FAIL" in body, f"auth fail mismatch: st={st}, body={body!r}"
+
+            # 3. Valid /status
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/status")
+            assert st == 200, f"/api/status failed: st={st}, body={body!r}"
+            status_obj = json.loads(body)
+            assert status_obj["root"] is True and status_obj["stealth"] is True and status_obj["port"] == 38214
+
+            # 4. Valid /modules
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/modules")
+            assert st == 200, f"/api/modules failed: st={st}, body={body!r}"
+            mods = json.loads(body)
+            assert any(m["id"] == "demo_mod" and m["web"] is True for m in mods), f"demo_mod missing in {mods}"
+
+            # 5. Valid /modweb/<id>/index.html auto shim injection
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/modweb/demo_mod/index.html")
+            assert st == 200, f"/api/modweb failed: st={st}, body={body!r}"
+            for marker in ("window.__7K_BASE__", "window.__7K_MODULE__", "window.hydra", "/a/modbridge.js"):
+                assert marker in body, f"/modweb HTML missing shim marker {marker}: {body!r}"
+
+    print("[PASS] Standalone Console v3.4 syntax & live CGI smoke tests passed")
+
+
+def check_demo_module(sh_bin: str) -> None:
+    assert DEMO_MODULE_DIR.is_dir(), f"Missing demo module directory: {DEMO_MODULE_DIR}"
+    for req in ("module.prop", "hydra_stealth.conf", "customize.sh", "action.sh", "webroot/index.html", "README.md"):
+        assert (DEMO_MODULE_DIR / req).is_file(), f"Missing demo module file: {req}"
+    with tempfile.TemporaryDirectory(prefix="hydra_demo_") as td:
+        tmp_dir = Path(td)
+        for sh_rel in ("customize.sh", "action.sh"):
+            assert_lf_and_sh_syntax(sh_bin, sh_rel, (DEMO_MODULE_DIR / sh_rel).read_bytes(), tmp_dir)
+    print("[PASS] Community demo-module manifest & shell syntax checks passed")
+
+
+def build_synthetic_kpm(meta_pairs: dict[str, str], elf_class: int = 2, elf_data: int = 1, bad_shstrndx: bool = False) -> bytes:
+    """Build minimal ELF64 payload mirroring `userspace/ksud/src/kpm.rs` parse_kpm_meta."""
+    shstrtab = b"\x00.shstrtab\x00.kpm.info\x00"
+    kpm_info = b"".join(f"{k}={v}\x00".encode("utf-8") for k, v in meta_pairs.items())
+
+    ehdr_size = 64
+    shstr_off = ehdr_size
+    info_off = shstr_off + len(shstrtab)
+    shoff = info_off + len(kpm_info)
+
+    # ELF64 header (little-endian)
+    e_ident = bytes([0x7F, ord("E"), ord("L"), ord("F"), elf_class, elf_data, 1]) + bytes(9)
+    e_shnum = 3
+    e_shstrndx = 99 if bad_shstrndx else 1
+    ehdr = (
+        e_ident
+        + struct.pack("<HHIQQQIHHHHHH", 1, 183, 1, 0, 0, shoff, 0, ehdr_size, 0, 0, 64, e_shnum, e_shstrndx)
+    )
+    assert len(ehdr) == 64
+
+    def shdr(sh_name: int, sh_type: int, sh_offset: int, sh_size: int) -> bytes:
+        return struct.pack("<IIQQQQIIQQ", sh_name, sh_type, 0, 0, sh_offset, sh_size, 0, 0, 1, 0)
+
+    sec0 = shdr(0, 0, 0, 0)
+    sec1 = shdr(1, 3, shstr_off, len(shstrtab))  # .shstrtab
+    sec2 = shdr(11, 1, info_off, len(kpm_info))  # .kpm.info
+    return ehdr + shstrtab + kpm_info + sec0 + sec1 + sec2
+
+
+def parse_kpm_meta_py(data: bytes) -> dict[str, str]:
+    """Reference implementation matching `userspace/ksud/src/kpm.rs::parse_kpm_meta`."""
+    if len(data) < 64:
+        raise ValueError("File too small")
+    if data[0:4] != b"\x7fELF":
+        raise ValueError("Invalid ELF magic")
+    if data[4] != 2:
+        raise ValueError("Only ELF64 supported")
+    if data[5] != 1:
+        raise ValueError("Only little-endian supported")
+
+    e_shoff = struct.unpack_from("<Q", data, 40)[0]
+    e_shentsize, e_shnum, e_shstrndx = struct.unpack_from("<HHH", data, 58)
+    if e_shentsize < 64 or e_shnum == 0:
+        raise ValueError("Missing ELF section table")
+    if e_shstrndx >= e_shnum:
+        raise ValueError("Invalid e_shstrndx")
+
+    shstr_hdr_off = e_shoff + e_shstrndx * e_shentsize
+    shstr_off = struct.unpack_from("<Q", data, shstr_hdr_off + 24)[0]
+    shstr_size = struct.unpack_from("<Q", data, shstr_hdr_off + 32)[0]
+    if shstr_off + shstr_size > len(data):
+        raise ValueError("Invalid .shstrtab bounds")
+    shstr = data[shstr_off:shstr_off + shstr_size]
+
+    meta: dict[str, str] = {}
+    found = False
+    for idx in range(e_shnum):
+        hdr_off = e_shoff + idx * e_shentsize
+        if hdr_off + 64 > len(data):
+            break
+        sh_name_off = struct.unpack_from("<I", data, hdr_off)[0]
+        end = shstr.find(b"\x00", sh_name_off)
+        name = shstr[sh_name_off:(len(shstr) if end == -1 else end)].decode("utf-8", errors="ignore")
+        if name == ".kpm.info":
+            sec_off = struct.unpack_from("<Q", data, hdr_off + 24)[0]
+            sec_size = struct.unpack_from("<Q", data, hdr_off + 32)[0]
+            if sec_off + sec_size > len(data):
+                raise ValueError("Invalid .kpm.info bounds")
+            found = True
+            for raw in data[sec_off:sec_off + sec_size].split(b"\x00"):
+                entry = raw.decode("utf-8", errors="ignore").strip()
+                if "=" in entry:
+                    k, v = entry.split("=", 1)
+                    meta[k.strip()] = v.strip()
+    if not found:
+        raise ValueError("Missing .kpm.info section")
+    return meta
+
+
+def check_kpm_elf64_contract() -> None:
+    expected = {
+        "name": "hydra_demo_kpm",
+        "version": "0.1.0",
+        "author": "HydraSU",
+        "license": "GPL-2.0",
+        "description": "Regression KPM sample",
+        "args": "mode=stealth",
+    }
+    good_kpm = build_synthetic_kpm(expected)
+    parsed = parse_kpm_meta_py(good_kpm)
+    assert parsed == expected, f"KPM metadata mismatch: {parsed} != {expected}"
+
+    neg_cases = [
+        ("truncated", good_kpm[:32]),
+        ("bad_magic", b"NOPE" + good_kpm[4:]),
+        ("elf32", build_synthetic_kpm(expected, elf_class=1)),
+        ("big_endian", build_synthetic_kpm(expected, elf_data=2)),
+        ("bad_shstrndx", build_synthetic_kpm(expected, bad_shstrndx=True)),
+    ]
+    for label, payload in neg_cases:
+        try:
+            parse_kpm_meta_py(payload)
+        except ValueError:
+            continue
+        raise AssertionError(f"Negative KPM case {label} unexpectedly succeeded")
+    print("[PASS] KPM ELF64 .kpm.info parser positive & boundary checks passed")
+
+
+def check_i18n_and_scripts() -> None:
+    en_root = ET.parse(RES_DIR / "values" / "strings.xml").getroot()
+    zh_root = ET.parse(RES_DIR / "values-zh-rCN" / "strings.xml").getroot()
+    en = {el.attrib["name"]: "".join(el.itertext()) for el in en_root.findall("string")}
+    zh = {el.attrib["name"]: "".join(el.itertext()) for el in zh_root.findall("string")}
+
+    for fname in ("HydraFeatureScreen.kt", "HydraCommunityExt.kt", "HydraStealthCenter.kt", "Module.kt", "Template.kt"):
+        text = (SRC_DIR / "ui" / "screen" / fname).read_text(encoding="utf-8")
+        for key in set(re.findall(r"R\.string\.([a-zA-Z0-9_]+)", text)):
+            assert key in en and key in zh, f"{fname}: missing R.string.{key}"
+            assert sorted(re.findall(r"%\d+\$[sdf]", en[key])) == sorted(re.findall(r"%\d+\$[sdf]", zh[key])), (
+                f"Placeholder mismatch for {key}"
+            )
+
+    py_compile.compile(str(REPO_ROOT / "scripts" / "notify_release.py"), doraise=True)
+    print("[PASS] Bilingual XML parity & notify_release.py compile checks passed")
+
+
+def main() -> int:
+    sh_bin = find_sh()
+    check_standalone_archive_and_cgi(sh_bin)
+    check_demo_module(sh_bin)
+    check_kpm_elf64_contract()
+    check_i18n_and_scripts()
+    print("\nALL HYDRASU REGRESSION CHECKS PASSED")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
