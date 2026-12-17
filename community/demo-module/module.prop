@@ -1,0 +1,6 @@
+id=hydrasu_demo_module
+name=HydraSU Demo Module
+version=v1.0
+versionCode=1
+author=HydraKernelo
+description=Reference module demonstrating hydra_stealth.conf auto-adapt, action.sh, and zero-SDK WebUI compatibility with Parasite / Standalone Console v3.4.

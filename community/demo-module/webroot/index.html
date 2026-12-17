@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>HydraSU Demo WebUI</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #111315;
+      --surface: #1a1d21;
+      --border: #2a2f36;
+      --text: #eceff4;
+      --muted: #9aa4b2;
+      --accent: #e5e9f0;
+      --accent-text: #111315;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      padding: 16px;
+      line-height: 1.5;
+    }
+    .wrap { max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+    .card {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+    }
+    .title { font-size: 18px; font-weight: 600; }
+    .sub { font-size: 13px; color: var(--muted); }
+    .kv { display: grid; grid-template-columns: 140px 1fr; gap: 8px; font-size: 13px; }
+    .k { color: var(--muted); }
+    .v { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; word-break: break-all; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button {
+      background: var(--accent);
+      color: var(--accent-text);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 8px 16px;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+    button.secondary {
+      background: transparent;
+      color: var(--text);
+    }
+    pre {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 10px;
+      padding: 12px;
+      font-size: 12px;
+      font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+      white-space: pre-wrap;
+      word-break: break-all;
+      min-height: 96px;
+    }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <div class="title">HydraSU Demo Module WebUI</div>
+      <div class="sub">Zero-SDK compatible across Manager WebView, Parasite Workbench, and Standalone Console v3.4</div>
+      <div class="kv">
+        <div class="k">Bridge Mode</div><div class="v" id="env-mode">-</div>
+        <div class="k">Hydra Version</div><div class="v" id="env-ver">-</div>
+        <div class="k">Module ID</div><div class="v" id="mod-id">-</div>
+        <div class="k">Module Dir</div><div class="v" id="mod-dir">-</div>
+      </div>
+      <div class="actions">
+        <button id="btn-susfs">Read SUSFS Status</button>
+        <button id="btn-scan" class="secondary">Run Auto-Adapt Scan</button>
+        <button id="btn-toast" class="secondary">Test Bridge Toast</button>
+      </div>
+    </div>
+    <div class="card">
+      <div class="title">Command Output</div>
+      <pre id="out-box">Ready.</pre>
+    </div>
+  </div>
+  <script>
+    (function () {
+      function safeParse(str, fallback) {
+        try { return JSON.parse(str); } catch (_) { return fallback; }
+      }
+      function updateEnv() {
+        var h = window.hydra || null;
+        var modRaw = (window.ksu && typeof window.ksu.moduleInfo === "function") ? window.ksu.moduleInfo() : "{}";
+        var mod = safeParse(modRaw, {});
+        document.getElementById("env-mode").textContent = h ? String(h.mode || "hydra") : (window.ksu ? "manager-webview" : "no-bridge");
+        document.getElementById("env-ver").textContent = h ? String(h.version || "-") : "-";
+        document.getElementById("mod-id").textContent = String(mod.id || "-");
+        document.getElementById("mod-dir").textContent = String(mod.moduleDir || "/data/adb/modules/hydrasu_demo_module");
+      }
+      function runExec(cmd) {
+        var box = document.getElementById("out-box");
+        if (!window.ksu || typeof window.ksu.exec !== "function") {
+          box.textContent = "window.ksu.exec unavailable in this context.";
+          return;
+        }
+        box.textContent = "Running: " + cmd;
+        var cb = "__demo_cb_" + Date.now();
+        window[cb] = function (code, stdout, stderr) {
+          delete window[cb];
+          box.textContent = "exit=" + code + "
+" + (stdout || "") + (stderr ? "
+stderr:
+" + stderr : "");
+        };
+        try {
+          var syncOut = window.ksu.exec(cmd, "{}", cb);
+          if (typeof syncOut === "string" && syncOut.length > 0 && box.textContent.indexOf("Running:") === 0) {
+            box.textContent = syncOut;
+          }
+        } catch (err) {
+          box.textContent = "Error: " + String(err);
+        }
+      }
+      document.getElementById("btn-susfs").addEventListener("click", function () {
+        runExec("/data/adb/ksu/bin/ksud susfs status 2>&1 || /data/adb/ksud susfs status 2>&1");
+      });
+      document.getElementById("btn-scan").addEventListener("click", function () {
+        runExec("/data/adb/ksu/bin/ksud susfs auto-adapt scan 2>&1 || /data/adb/ksud susfs auto-adapt scan 2>&1");
+      });
+      document.getElementById("btn-toast").addEventListener("click", function () {
+        if (window.ksu && typeof window.ksu.toast === "function") {
+          window.ksu.toast("HydraSU Demo Bridge Active");
+        }
+      });
+      updateEnv();
+    })();
+  </script>
+</body>
+</html>
