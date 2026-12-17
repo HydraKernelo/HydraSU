@@ -1,0 +1,698 @@
+#!/usr/bin/env python3
+"""Broadcast HydraSU release notifications to Telegram Channel and NapCatQQ groups.
+
+Pure Python 3 standard library implementation (zero third-party dependencies).
+Supports GitHub Actions automation and local one-command release dispatch.
+"""
+
+from __future__ import annotations
+
+import argparse
+import hashlib
+import html
+import ipaddress
+import json
+import os
+import re
+import sys
+import tempfile
+import urllib.error
+import urllib.parse
+import urllib.request
+import uuid
+import zipfile
+from dataclasses import dataclass
+from pathlib import Path
+from typing import Any
+
+MAX_TG_DOC_BYTES = 49 * 1024 * 1024
+MAX_TG_CAPTION_CHARS = 1024
+MAX_TG_MESSAGE_CHARS = 4096
+GITHUB_REPO_URL = "https://github.com/HydraKernelo/HydraSU"
+DEFAULT_RELEASE_URL = f"{GITHUB_REPO_URL}/releases"
+DEFAULT_WEBSITE_URL = "https://hydrasu.bot.cd/"
+TRUTHY_VALUES = {"1", "true", "yes", "on"}
+
+
+@dataclass(frozen=True)
+class ApkInfo:
+    path: Path
+    name: str
+    size_bytes: int
+    size_mb: str
+    sha256: str
+
+
+def _configure_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        reconfigure = getattr(stream, "reconfigure", None)
+        if callable(reconfigure):
+            try:
+                reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
+def is_truthy(value: str | None) -> bool:
+    return (value or "").strip().lower() in TRUTHY_VALUES
+
+
+def redact_secrets(text: str, secrets: list[str]) -> str:
+    redacted = text
+    for secret in secrets:
+        if secret:
+            redacted = redacted.replace(secret, "***")
+            encoded = urllib.parse.quote(secret, safe="")
+            if encoded and encoded != secret:
+                redacted = redacted.replace(encoded, "***")
+    return redacted
+
+
+def load_env_file(explicit_path: str | None, repo_root: Path) -> Path | None:
+    candidates: list[Path] = []
+    if explicit_path:
+        path = Path(explicit_path)
+        if not path.is_file():
+            raise FileNotFoundError(f"Env file not found: {path}")
+        candidates.append(path)
+    else:
+        candidates.extend([
+            repo_root / "scripts" / ".env.notify.local",
+            repo_root / ".env.notify.local",
+        ])
+
+    target = next((p for p in candidates if p.is_file()), None)
+    if target is None:
+        return None
+
+    for raw_line in target.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        if not line or line.startswith("#"):
+            continue
+        if line.startswith("export "):
+            line = line[len("export "):].strip()
+        if "=" not in line:
+            continue
+        key, val = line.split("=", 1)
+        key = key.strip()
+        val = val.strip()
+        if len(val) >= 2 and ((val[0] == val[-1] == '"') or (val[0] == val[-1] == "'")):
+            val = val[1:-1]
+        if key and key not in os.environ:
+            os.environ[key] = val
+    return target
+
+
+def resolve_version(cli_version: str | None, repo_root: Path) -> str:
+    if cli_version and cli_version.strip():
+        return cli_version.strip().lstrip("vV")
+    version_file = repo_root / "VERSION"
+    if version_file.is_file():
+        content = version_file.read_text(encoding="utf-8").strip()
+        if content:
+            return content.lstrip("vV")
+    ref_name = os.environ.get("GITHUB_REF_NAME", "").strip()
+    if ref_name:
+        return ref_name.lstrip("vV")
+    return "unknown"
+
+
+def resolve_notes(notes: str | None, notes_file: str | None) -> str:
+    if notes and notes.strip():
+        return notes.strip()
+    if notes_file:
+        path = Path(notes_file)
+        if path.is_file():
+            return path.read_text(encoding="utf-8").strip()
+    return ""
+
+
+def inspect_apk(apk_arg: str | None) -> ApkInfo | None:
+    if not apk_arg:
+        return None
+    path = Path(apk_arg)
+    if not path.is_file():
+        raise FileNotFoundError(f"APK file not found: {path}")
+    digest = hashlib.sha256()
+    size = 0
+    with path.open("rb") as fh:
+        while True:
+            chunk = fh.read(1024 * 1024)
+            if not chunk:
+                break
+            digest.update(chunk)
+            size += len(chunk)
+    return ApkInfo(
+        path=path,
+        name=path.name,
+        size_bytes=size,
+        size_mb=f"{size / (1024 * 1024):.2f} MB",
+        sha256=digest.hexdigest(),
+    )
+
+
+def _is_loopback_url(url: str) -> bool:
+    host = (urllib.parse.urlsplit(url).hostname or "").strip().lower()
+    if host in {"localhost", "::1"}:
+        return True
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+
+def build_opener(url: str, proxy_url: str | None = None) -> urllib.request.OpenerDirector:
+    if _is_loopback_url(url):
+        return urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    if proxy_url:
+        return urllib.request.build_opener(
+            urllib.request.ProxyHandler({"http": proxy_url, "https": proxy_url})
+        )
+    return urllib.request.build_opener()
+
+
+def post_request(
+    url: str,
+    data: bytes,
+    headers: dict[str, str],
+    proxy_url: str | None,
+    timeout: int,
+    secrets: list[str],
+) -> dict[str, Any]:
+    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    opener = build_opener(url, proxy_url)
+    try:
+        with opener.open(req, timeout=timeout) as resp:
+            raw = resp.read().decode("utf-8", errors="replace")
+    except urllib.error.HTTPError as exc:
+        body = ""
+        try:
+            body = exc.read().decode("utf-8", errors="replace")
+        except Exception:
+            pass
+        safe_body = redact_secrets(body.strip()[:300], secrets)
+        raise RuntimeError(f"HTTP {exc.code} from endpoint ({safe_body})") from None
+    except urllib.error.URLError as exc:
+        safe_reason = redact_secrets(str(exc.reason), secrets)
+        raise RuntimeError(f"Request error: {safe_reason}") from None
+
+    try:
+        parsed = json.loads(raw)
+    except json.JSONDecodeError:
+        safe_raw = redact_secrets(raw.strip()[:200], secrets)
+        raise RuntimeError(f"Invalid JSON response: {safe_raw}") from None
+    if not isinstance(parsed, dict):
+        raise RuntimeError("Unexpected non-object JSON response")
+    return parsed
+
+
+def build_tg_keyboard(website_url: str, release_url: str) -> dict[str, Any]:
+    return {
+        "inline_keyboard": [
+            [
+                {"text": "Website", "url": website_url},
+                {"text": "GitHub Release", "url": release_url},
+            ],
+            [
+                {"text": "Star on GitHub", "url": GITHUB_REPO_URL},
+            ],
+        ]
+    }
+
+
+def _render_tg_html(
+    version: str,
+    apk: ApkInfo | None,
+    notes_raw: str,
+    release_url: str,
+    website_url: str,
+    oversize_apk: bool = False,
+) -> str:
+    lines: list[str] = [
+        f"<b>HydraSU v{html.escape(version)}</b>",
+        "Android GKI 2.0 Root Manager",
+        "",
+    ]
+    if apk is not None:
+        lines.extend([
+            f"<b>File:</b> <code>{html.escape(apk.name)}</code>",
+            f"<b>Size:</b> {html.escape(apk.size_mb)} ({apk.size_bytes} bytes)",
+            f"<b>SHA-256:</b> <code>{html.escape(apk.sha256)}</code>",
+        ])
+        if oversize_apk:
+            lines.append("<i>APK exceeds 49 MiB Bot upload limit; download via GitHub Release.</i>")
+    else:
+        lines.append("<i>No APK attached to this announcement.</i>")
+
+    if notes_raw:
+        lines.extend([
+            "",
+            "<b>Highlights</b>",
+            html.escape(notes_raw),
+        ])
+
+    lines.extend([
+        "",
+        (
+            f'<a href="{html.escape(website_url, quote=True)}">Website</a> | '
+            f'<a href="{html.escape(release_url, quote=True)}">Release</a> | '
+            f'<a href="{html.escape(GITHUB_REPO_URL, quote=True)}">GitHub</a>'
+        ),
+    ])
+    return "\n".join(lines)
+
+
+def build_tg_text(
+    version: str,
+    apk: ApkInfo | None,
+    notes: str,
+    release_url: str,
+    website_url: str,
+    max_chars: int,
+    oversize_apk: bool = False,
+) -> str:
+    candidate = notes.strip()
+    rendered = _render_tg_html(version, apk, candidate, release_url, website_url, oversize_apk)
+    if len(rendered) <= max_chars:
+        return rendered
+
+    if candidate:
+        lo, hi = 0, len(candidate)
+        best = _render_tg_html(version, apk, "", release_url, website_url, oversize_apk)
+        while lo <= hi:
+            mid = (lo + hi) // 2
+            snippet = candidate[:mid].rstrip()
+            if snippet and mid < len(candidate):
+                snippet = f"{snippet}..."
+            attempt = _render_tg_html(version, apk, snippet, release_url, website_url, oversize_apk)
+            if len(attempt) <= max_chars:
+                best = attempt
+                lo = mid + 1
+            else:
+                hi = mid - 1
+        rendered = best
+
+    if len(rendered) > max_chars:
+        return _render_tg_html(version, apk, "", release_url, website_url, oversize_apk)[:max_chars]
+    return rendered
+
+
+def build_qq_text(
+    version: str,
+    apk: ApkInfo | None,
+    notes: str,
+    release_url: str,
+    website_url: str,
+) -> str:
+    lines: list[str] = [f"[HydraSU Release] v{version}"]
+    if apk is not None:
+        lines.extend([
+            f"File: {apk.name}",
+            f"Size: {apk.size_mb} ({apk.size_bytes} bytes)",
+            f"SHA-256: {apk.sha256}",
+        ])
+    if notes.strip():
+        lines.extend(["", "Release Notes:", notes.strip()])
+    lines.extend([
+        "",
+        f"Website: {website_url}",
+        f"GitHub Release: {release_url}",
+        f"Star Repo: {GITHUB_REPO_URL}",
+    ])
+    return "\n".join(lines)
+
+
+def encode_multipart_form(
+    fields: list[tuple[str, str]],
+    file_field: tuple[str, str, bytes, str],
+) -> tuple[bytes, str]:
+    boundary = f"----HydraSUBoundary{uuid.uuid4().hex}"
+    chunks: list[bytes] = []
+    for name, value in fields:
+        chunks.append(
+            (
+                f"--{boundary}\r\n"
+                f'Content-Disposition: form-data; name="{name}"\r\n\r\n'
+                f"{value}\r\n"
+            ).encode("utf-8")
+        )
+
+    field_name, filename, payload, content_type = file_field
+    safe_filename = filename.replace('"', "")
+    chunks.append(
+        (
+            f"--{boundary}\r\n"
+            f'Content-Disposition: form-data; name="{field_name}"; filename="{safe_filename}"\r\n'
+            f"Content-Type: {content_type}\r\n\r\n"
+        ).encode("utf-8")
+    )
+    chunks.append(payload)
+    chunks.append(f"\r\n--{boundary}--\r\n".encode("utf-8"))
+    return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
+
+
+def send_telegram(
+    version: str,
+    apk: ApkInfo | None,
+    notes: str,
+    release_url: str,
+    website_url: str,
+    api_base: str,
+    strict: bool,
+    secrets: list[str],
+) -> bool:
+    token = os.environ.get("TG_BOT_TOKEN", "").strip()
+    channel_id = os.environ.get("TG_CHANNEL_ID", "").strip()
+    thread_id = os.environ.get("TG_THREAD_ID", "").strip()
+    proxy_url = os.environ.get("TG_PROXY", "").strip() or None
+
+    if not token or not channel_id:
+        msg = "Telegram skipped: TG_BOT_TOKEN or TG_CHANNEL_ID not configured."
+        if strict:
+            raise RuntimeError(msg)
+        print(msg)
+        return False
+
+    base = api_base.rstrip("/")
+    keyboard_json = json.dumps(build_tg_keyboard(website_url, release_url), ensure_ascii=False)
+
+    attach_doc = apk is not None and apk.size_bytes <= MAX_TG_DOC_BYTES
+    oversize_apk = apk is not None and apk.size_bytes > MAX_TG_DOC_BYTES
+
+    if attach_doc and apk is not None:
+        caption = build_tg_text(
+            version,
+            apk,
+            notes,
+            release_url,
+            website_url,
+            MAX_TG_CAPTION_CHARS,
+            oversize_apk=False,
+        )
+        fields: list[tuple[str, str]] = [
+            ("chat_id", channel_id),
+            ("parse_mode", "HTML"),
+            ("caption", caption),
+            ("reply_markup", keyboard_json),
+        ]
+        if thread_id:
+            fields.append(("message_thread_id", str(int(thread_id))))
+        body, content_type = encode_multipart_form(
+            fields,
+            (
+                "document",
+                apk.name,
+                apk.path.read_bytes(),
+                "application/vnd.android.package-archive",
+            ),
+        )
+        endpoint = f"{base}/bot{token}/sendDocument"
+        headers = {"Content-Type": content_type}
+        timeout = 180
+    else:
+        text = build_tg_text(
+            version,
+            apk,
+            notes,
+            release_url,
+            website_url,
+            MAX_TG_MESSAGE_CHARS,
+            oversize_apk=oversize_apk,
+        )
+        payload: dict[str, Any] = {
+            "chat_id": channel_id,
+            "text": text,
+            "parse_mode": "HTML",
+            "disable_web_page_preview": True,
+            "reply_markup": build_tg_keyboard(website_url, release_url),
+        }
+        if thread_id:
+            payload["message_thread_id"] = int(thread_id)
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        endpoint = f"{base}/bot{token}/sendMessage"
+        headers = {"Content-Type": "application/json"}
+        timeout = 30
+
+    resp = post_request(endpoint, body, headers, proxy_url, timeout, secrets)
+    if resp.get("ok") is not True:
+        desc = redact_secrets(str(resp.get("description", resp)), secrets)
+        raise RuntimeError(f"Telegram API rejected request: {desc}")
+
+    mode = "sendDocument" if attach_doc else "sendMessage"
+    print(f"Telegram notification delivered via {mode}.")
+    return True
+
+
+def parse_group_ids(raw_groups: str) -> list[int]:
+    tokens = [tok.strip() for tok in re.split(r"[,;\s]+", raw_groups) if tok.strip()]
+    group_ids: list[int] = []
+    for tok in tokens:
+        group_ids.append(int(tok))
+    return group_ids
+
+
+def _assert_onebot_ok(resp: dict[str, Any], action: str, secrets: list[str]) -> None:
+    retcode = resp.get("retcode")
+    status = str(resp.get("status", "")).lower()
+    if retcode == 0 or (retcode is None and status == "ok"):
+        return
+    msg = redact_secrets(str(resp.get("message") or resp.get("wording") or resp), secrets)
+    raise RuntimeError(f"NapCatQQ {action} failed (retcode={retcode}): {msg}")
+
+
+def send_napcat_qq(
+    version: str,
+    apk: ApkInfo | None,
+    notes: str,
+    release_url: str,
+    website_url: str,
+    upload_file: bool,
+    zip_for_qq: bool,
+    qq_file_url: str | None,
+    strict: bool,
+    secrets: list[str],
+) -> bool:
+    http_url = os.environ.get("NAPCAT_HTTP_URL", "").strip().rstrip("/")
+    raw_groups = os.environ.get("NAPCAT_GROUP_IDS", "").strip()
+    access_token = os.environ.get("NAPCAT_ACCESS_TOKEN", "").strip()
+
+    if not http_url or not raw_groups:
+        msg = "NapCatQQ skipped: NAPCAT_HTTP_URL or NAPCAT_GROUP_IDS not configured."
+        if strict:
+            raise RuntimeError(msg)
+        print(msg)
+        return False
+
+    group_ids = parse_group_ids(raw_groups)
+    if not group_ids:
+        msg = "NapCatQQ skipped: NAPCAT_GROUP_IDS contains no valid group IDs."
+        if strict:
+            raise RuntimeError(msg)
+        print(msg)
+        return False
+
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    if access_token:
+        headers["Authorization"] = f"Bearer {access_token}"
+
+    qq_text = build_qq_text(version, apk, notes, release_url, website_url)
+    should_upload = upload_file and bool(qq_file_url or apk is not None)
+
+    with tempfile.TemporaryDirectory(prefix="hydrasu_qq_") as tmp_dir:
+        upload_spec: str | None = None
+        upload_name: str | None = None
+
+        if should_upload:
+            if qq_file_url:
+                upload_spec = qq_file_url.strip()
+                upload_name = apk.name if apk is not None else Path(urllib.parse.urlsplit(upload_spec).path).name or f"HydraSU_{version}.apk"
+            elif apk is not None:
+                if zip_for_qq:
+                    zip_path = Path(tmp_dir) / f"{apk.path.stem}.zip"
+                    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+                        zf.write(apk.path, arcname=apk.name)
+                    upload_spec = str(zip_path.resolve())
+                    upload_name = zip_path.name
+                else:
+                    upload_spec = str(apk.path.resolve())
+                    upload_name = apk.name
+
+        for gid in group_ids:
+            msg_body = json.dumps({"group_id": gid, "message": qq_text}, ensure_ascii=False).encode("utf-8")
+            msg_resp = post_request(
+                f"{http_url}/send_group_msg",
+                msg_body,
+                headers,
+                None,
+                30,
+                secrets,
+            )
+            _assert_onebot_ok(msg_resp, f"send_group_msg({gid})", secrets)
+            print(f"NapCatQQ message delivered to group {gid}.")
+
+            if should_upload and upload_spec and upload_name:
+                up_body = json.dumps(
+                    {"group_id": gid, "file": upload_spec, "name": upload_name},
+                    ensure_ascii=False,
+                ).encode("utf-8")
+                up_resp = post_request(
+                    f"{http_url}/upload_group_file",
+                    up_body,
+                    headers,
+                    None,
+                    180,
+                    secrets,
+                )
+                _assert_onebot_ok(up_resp, f"upload_group_file({gid})", secrets)
+                print(f"NapCatQQ file '{upload_name}' uploaded to group {gid}.")
+
+    return True
+
+
+def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
+    parser = argparse.ArgumentParser(
+        description="Send HydraSU release notifications to Telegram Channel and NapCatQQ groups."
+    )
+    parser.add_argument("--env-file", help="Path to local env file with notification secrets.")
+    parser.add_argument("--version", help="Release version string (defaults to VERSION file or GITHUB_REF_NAME).")
+    parser.add_argument("--apk", help="Path to release APK artifact.")
+    parser.add_argument("--notes", help="Release changelog text.")
+    parser.add_argument("--notes-file", help="Path to file containing release changelog text.")
+    parser.add_argument("--release-url", default=DEFAULT_RELEASE_URL, help="GitHub Release URL.")
+    parser.add_argument("--website-url", default=DEFAULT_WEBSITE_URL, help="Official HydraSU website URL.")
+    parser.add_argument(
+        "--targets",
+        choices=["all", "tg", "qq"],
+        default="all",
+        help="Target channels to notify (default: all).",
+    )
+    parser.add_argument(
+        "--upload-qq-file",
+        action="store_true",
+        help="Also call NapCatQQ upload_group_file after sending group message.",
+    )
+    parser.add_argument(
+        "--zip-for-qq",
+        action="store_true",
+        help="Wrap local APK in a temporary .zip archive before QQ group file upload.",
+    )
+    parser.add_argument(
+        "--qq-file-url",
+        help="HTTP URL for remote NapCatQQ instance to download and upload into the group.",
+    )
+    parser.add_argument(
+        "--tg-api-base",
+        help="Override Telegram Bot API base URL (default: TG_API_BASE or https://api.telegram.org).",
+    )
+    parser.add_argument(
+        "--strict",
+        action="store_true",
+        help="Fail with non-zero exit code if a selected target has missing credentials.",
+    )
+    parser.add_argument(
+        "--dry-run",
+        action="store_true",
+        help="Render Telegram HTML, inline keyboard JSON, and QQ text without sending requests.",
+    )
+    return parser.parse_args(argv)
+
+
+def main(argv: list[str] | None = None) -> int:
+    _configure_stdio()
+    args = parse_args(argv)
+    repo_root = Path(__file__).resolve().parent.parent
+
+    try:
+        loaded_env = load_env_file(args.env_file, repo_root)
+        version = resolve_version(args.version, repo_root)
+        notes = resolve_notes(args.notes, args.notes_file)
+        apk = inspect_apk(args.apk)
+    except Exception as exc:
+        print(f"Configuration error: {exc}", file=sys.stderr)
+        return 2
+
+    upload_qq_file = args.upload_qq_file or is_truthy(os.environ.get("NAPCAT_UPLOAD_FILE"))
+    zip_for_qq = args.zip_for_qq or is_truthy(os.environ.get("NAPCAT_ZIP_FOR_QQ"))
+    tg_api_base = (args.tg_api_base or os.environ.get("TG_API_BASE") or "https://api.telegram.org").strip()
+
+    secrets = [
+        os.environ.get("TG_BOT_TOKEN", "").strip(),
+        os.environ.get("NAPCAT_ACCESS_TOKEN", "").strip(),
+    ]
+
+    if args.dry_run:
+        oversize_apk = apk is not None and apk.size_bytes > MAX_TG_DOC_BYTES
+        max_chars = MAX_TG_CAPTION_CHARS if (apk is not None and not oversize_apk) else MAX_TG_MESSAGE_CHARS
+        tg_text = build_tg_text(
+            version,
+            apk,
+            notes,
+            args.release_url,
+            args.website_url,
+            max_chars,
+            oversize_apk=oversize_apk,
+        )
+        tg_keyboard = build_tg_keyboard(args.website_url, args.release_url)
+        qq_text = build_qq_text(version, apk, notes, args.release_url, args.website_url)
+
+        print("=== HydraSU Notification Dry Run ===")
+        if loaded_env is not None:
+            print(f"Env file: {loaded_env}")
+        print(f"Version: v{version}")
+        if apk is not None:
+            print(f"APK: {apk.name} | {apk.size_mb} ({apk.size_bytes} bytes)")
+            print(f"SHA-256: {apk.sha256}")
+        else:
+            print("APK: none")
+        print(f"\n--- Telegram HTML ({len(tg_text)} / {max_chars} chars) ---")
+        print(tg_text)
+        print("\n--- Telegram Inline Keyboard JSON ---")
+        print(json.dumps(tg_keyboard, ensure_ascii=False, indent=2))
+        print("\n--- NapCatQQ Text ---")
+        print(qq_text)
+        print(
+            f"\n--- QQ File Upload Config ---\n"
+            f"upload={upload_qq_file}, zip_for_qq={zip_for_qq}, qq_file_url={args.qq_file_url or 'local'}"
+        )
+        return 0
+
+    exit_code = 0
+    if args.targets in {"all", "tg"}:
+        try:
+            send_telegram(
+                version=version,
+                apk=apk,
+                notes=notes,
+                release_url=args.release_url,
+                website_url=args.website_url,
+                api_base=tg_api_base,
+                strict=args.strict,
+                secrets=secrets,
+            )
+        except Exception as exc:
+            print(redact_secrets(f"Telegram delivery error: {exc}", secrets), file=sys.stderr)
+            exit_code = 1
+
+    if args.targets in {"all", "qq"}:
+        try:
+            send_napcat_qq(
+                version=version,
+                apk=apk,
+                notes=notes,
+                release_url=args.release_url,
+                website_url=args.website_url,
+                upload_file=upload_qq_file,
+                zip_for_qq=zip_for_qq,
+                qq_file_url=args.qq_file_url,
+                strict=args.strict,
+                secrets=secrets,
+            )
+        except Exception as exc:
+            print(redact_secrets(f"NapCatQQ delivery error: {exc}", secrets), file=sys.stderr)
+            exit_code = 1
+
+    return exit_code
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())

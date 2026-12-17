@@ -85,3 +85,47 @@ jobs:
             kernel-WSA*.zip
             kernel-ARCVM*.zip
             ksud/ksud-*
+
+  notify:
+    needs:
+      - release
+    if: needs.release.result == 'success'
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Download manager artifact
+        uses: actions/download-artifact@v7
+        with:
+          name: manager
+          path: manager
+
+      - name: Broadcast release notification
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
+          TG_THREAD_ID: ${{ secrets.TG_THREAD_ID }}
+          NAPCAT_HTTP_URL: ${{ secrets.NAPCAT_HTTP_URL }}
+          NAPCAT_ACCESS_TOKEN: ${{ secrets.NAPCAT_ACCESS_TOKEN }}
+          NAPCAT_GROUP_IDS: ${{ secrets.NAPCAT_GROUP_IDS }}
+          NAPCAT_ZIP_FOR_QQ: "1"
+        run: |
+          APK=$(find manager -maxdepth 2 -type f -name '*release*.apk' | head -n 1 || true)
+          if [ -z "$APK" ]; then
+            APK=$(find manager -maxdepth 2 -type f -name '*.apk' | head -n 1 || true)
+          fi
+          VER="${GITHUB_REF_NAME#v}"
+          if [ "$VER" = "dev" ] || [ "$VER" = "main" ] || [ -z "$VER" ]; then
+            VER=$(cat VERSION 2>/dev/null || echo "latest")
+          fi
+          REL_URL="https://github.com/${GITHUB_REPOSITORY}/releases"
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            REL_URL="${REL_URL}/tag/${GITHUB_REF_NAME}"
+          fi
+          ARGS=(--version "$VER" --release-url "$REL_URL")
+          if [ -n "$APK" ]; then
+            ARGS+=(--apk "$APK")
+          fi
+          python3 scripts/notify_release.py "${ARGS[@]}"

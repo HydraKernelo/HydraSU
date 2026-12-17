@@ -1,0 +1,148 @@
+name: Notify Release
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Release tag (leave empty for latest release)"
+        required: false
+        type: string
+      notes:
+        description: "Optional changelog override"
+        required: false
+        type: string
+      targets:
+        description: "Notification targets"
+        required: false
+        default: all
+        type: choice
+        options:
+          - all
+          - tg
+          - qq
+      upload_qq_file:
+        description: "Also upload release archive to QQ group files"
+        required: false
+        default: false
+        type: boolean
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Fetch release metadata and APK
+        id: rel
+        env:
+          GH_TOKEN: ${{ github.token }}
+          INPUT_TAG: ${{ inputs.tag }}
+          EVENT_TAG: ${{ github.event.release.tag_name }}
+          INPUT_NOTES: ${{ inputs.notes }}
+          REPO: ${{ github.repository }}
+        run: |
+          python3 - <<'PY'
+          import json
+          import os
+          import urllib.request
+          from pathlib import Path
+
+          repo = os.environ["REPO"]
+          gh_token = os.environ["GH_TOKEN"]
+          tag = (os.environ.get("INPUT_TAG") or os.environ.get("EVENT_TAG") or "").strip()
+
+          if tag:
+              api_url = f"https://api.github.com/repos/{repo}/releases/tags/{tag}"
+          else:
+              api_url = f"https://api.github.com/repos/{repo}/releases/latest"
+
+          headers = {
+              "Accept": "application/vnd.github+json",
+              "Authorization": f"Bearer {gh_token}",
+              "User-Agent": "hydrasu-notify-workflow",
+          }
+          req = urllib.request.Request(api_url, headers=headers)
+          with urllib.request.urlopen(req, timeout=30) as resp:
+              rel = json.loads(resp.read().decode("utf-8"))
+
+          tag_name = rel.get("tag_name") or tag or "latest"
+          html_url = rel.get("html_url") or f"https://github.com/{repo}/releases"
+          notes = (os.environ.get("INPUT_NOTES") or rel.get("body") or "").strip()
+          Path("/tmp/release-notes.txt").write_text(notes, encoding="utf-8")
+
+          assets = rel.get("assets") or []
+          apks = [a for a in assets if str(a.get("name", "")).lower().endswith(".apk")]
+          chosen = next(
+              (a for a in apks if "hydrasu" in a["name"].lower() and "release" in a["name"].lower()),
+              next((a for a in apks if "release" in a["name"].lower()), apks[0] if apks else None),
+          )
+
+          apk_path = ""
+          apk_url = ""
+          if chosen is not None:
+              out_dir = Path("/tmp/release-apk")
+              out_dir.mkdir(parents=True, exist_ok=True)
+              target_file = out_dir / chosen["name"]
+
+              class NoAuthRedirect(urllib.request.HTTPRedirectHandler):
+                  def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+                      return urllib.request.Request(newurl)
+
+              opener = urllib.request.build_opener(NoAuthRedirect())
+              dl_req = urllib.request.Request(
+                  chosen["url"],
+                  headers={
+                      "Accept": "application/octet-stream",
+                      "Authorization": f"Bearer {gh_token}",
+                      "User-Agent": "hydrasu-notify-workflow",
+                  },
+              )
+              with opener.open(dl_req, timeout=120) as dl_resp:
+                  target_file.write_bytes(dl_resp.read())
+              apk_path = str(target_file)
+              apk_url = str(chosen.get("browser_download_url") or "")
+
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as out:
+              out.write(f"release_tag={tag_name}\n")
+              out.write(f"release_url={html_url}\n")
+              out.write(f"apk_path={apk_path}\n")
+              out.write(f"apk_url={apk_url}\n")
+          PY
+
+      - name: Broadcast release notification
+        env:
+          TG_BOT_TOKEN: ${{ secrets.TG_BOT_TOKEN }}
+          TG_CHANNEL_ID: ${{ secrets.TG_CHANNEL_ID }}
+          TG_THREAD_ID: ${{ secrets.TG_THREAD_ID }}
+          NAPCAT_HTTP_URL: ${{ secrets.NAPCAT_HTTP_URL }}
+          NAPCAT_ACCESS_TOKEN: ${{ secrets.NAPCAT_ACCESS_TOKEN }}
+          NAPCAT_GROUP_IDS: ${{ secrets.NAPCAT_GROUP_IDS }}
+          NAPCAT_ZIP_FOR_QQ: "1"
+          TARGETS: ${{ inputs.targets || 'all' }}
+          UPLOAD_QQ: ${{ inputs.upload_qq_file || 'false' }}
+          REL_TAG: ${{ steps.rel.outputs.release_tag }}
+          REL_URL: ${{ steps.rel.outputs.release_url }}
+          APK_PATH: ${{ steps.rel.outputs.apk_path }}
+          APK_URL: ${{ steps.rel.outputs.apk_url }}
+        run: |
+          ARGS=(
+            --version "${REL_TAG#v}"
+            --release-url "$REL_URL"
+            --notes-file /tmp/release-notes.txt
+            --targets "$TARGETS"
+          )
+          if [ -n "$APK_PATH" ]; then
+            ARGS+=(--apk "$APK_PATH")
+          fi
+          if [ "$UPLOAD_QQ" = "true" ]; then
+            ARGS+=(--upload-qq-file)
+            if [ -n "$APK_URL" ]; then
+              ARGS+=(--qq-file-url "$APK_URL")
+            fi
+          fi
+          python3 scripts/notify_release.py "${ARGS[@]}"

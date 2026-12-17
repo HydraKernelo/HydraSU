@@ -4,3 +4,5 @@ CLAUDE.md
 AGENTS.md
 .DS_Store
 /userspace/ksud/.lkm_image_bootstrap.o
+.env.notify.local
+*.local.env
