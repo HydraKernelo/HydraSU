@@ -171,6 +171,8 @@
       "road.r4d": "Expose ksud susfs controls (hide-mounts, AVC spoof, cmdline spoof, custom path/map rules) with boot auto-replay.",
       "road.r5t": "Auto-Adapt Ecosystem, WebUI Shim v3.4 & KPM (Beta)",
       "road.r5d": "Add resetprop consistency sync, zero-config module stealth auto-adapt, auto WebUI bridge shim, community JSON preset subscription, sanitized diagnostics, repo mirror prefix, and experimental KPM (Beta) manager.",
+      "road.r6t": "Full Bilingual UI, Pre-Flash Audit & Community Catalog",
+      "road.r6d": "Add complete EN / zh-rCN i18n, pre-flash module safety check dialog, 3 built-in App Profile security presets, automated regression suite, Telegram/NapCatQQ release notifier, and static community catalog.",
       "faq.title": "Frequently Asked Questions",
       "faq.q1": "Why did kernel name hiding not apply immediately after updating the APK",
       "faq.a1": "Updating the APK does not replace the kernelsu.ko flashed inside your boot image. Tap Home -> Install -> Direct Install and reboot once so the v2.07+ kernel module takes over.",
