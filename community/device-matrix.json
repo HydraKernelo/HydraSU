@@ -1,0 +1,87 @@
+{
+  "matrixVersion": "2.12",
+  "updatedAt": "2026-12-18",
+  "architecture": "arm64-v8a / x86_64 / riscv64 (Manager UI + ksud)",
+  "targets": [
+    {
+      "kmi": "android12-5.10",
+      "android": "Android 12",
+      "kernelBranch": "5.10",
+      "lkmArtifact": "android12-5.10_kernelsu.ko",
+      "susfsArtifact": "android12-5.10_susfs_guard_lkm.ko",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "status": "supported"
+    },
+    {
+      "kmi": "android13-5.10",
+      "android": "Android 13",
+      "kernelBranch": "5.10",
+      "lkmArtifact": "android13-5.10_kernelsu.ko",
+      "susfsArtifact": "android13-5.10_susfs_guard_lkm.ko",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "status": "supported"
+    },
+    {
+      "kmi": "android13-5.15",
+      "android": "Android 13",
+      "kernelBranch": "5.15",
+      "lkmArtifact": "android13-5.15_kernelsu.ko",
+      "susfsArtifact": "android13-5.15_susfs_guard_lkm.ko",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "status": "supported"
+    },
+    {
+      "kmi": "android14-5.15",
+      "android": "Android 14",
+      "kernelBranch": "5.15",
+      "lkmArtifact": "android14-5.15_kernelsu.ko",
+      "susfsArtifact": "android14-5.15_susfs_guard_lkm.ko",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "status": "supported"
+    },
+    {
+      "kmi": "android14-6.1",
+      "android": "Android 14",
+      "kernelBranch": "6.1",
+      "lkmArtifact": "android14-6.1_kernelsu.ko",
+      "susfsArtifact": "android14-6.1_susfs_guard_lkm.ko",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "status": "supported"
+    },
+    {
+      "kmi": "android15-6.6",
+      "android": "Android 15",
+      "kernelBranch": "6.6",
+      "lkmArtifact": "android15-6.6_kernelsu.ko",
+      "susfsArtifact": "android15-6.6_susfs_guard_lkm.ko",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "status": "supported"
+    },
+    {
+      "kmi": "android16-6.12",
+      "android": "Android 16",
+      "kernelBranch": "6.12",
+      "lkmArtifact": "android16-6.12_kernelsu.ko",
+      "susfsArtifact": "android16-6.12_susfs_guard_lkm.ko",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "status": "supported"
+    },
+    {
+      "kmi": "android17-6.18",
+      "android": "Android 17",
+      "kernelBranch": "6.18",
+      "lkmArtifact": "android17-6.18_kernelsu.ko",
+      "susfsArtifact": "android17-6.18_susfs_guard_lkm.ko",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "status": "supported"
+    }
+  ]
+}

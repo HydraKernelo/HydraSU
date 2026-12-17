@@ -4,7 +4,9 @@
 
 [官方网站](https://hydrasu.bot.cd/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
 
-> 当前主线开发版本：`v2.11`（`versionCode: 40211`，分支 `dev`）· 稳定 Release 基准：`v2.08`（`40208`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
+> 当前主线开发版本：`v2.12`（`versionCode: 40212`，分支 `dev`）· 稳定 Release 基准：`v2.08`（`40208`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
+
+[更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [模块适配指南](community/hydra-module-guide.md) · [发布通知接入](docs/NOTIFY_SETUP.md)
 
 ---
 
@@ -49,7 +51,7 @@
 - **原生液态玻璃 UI**：基于 Jetpack Compose 与 Android AGSL 着色器实现原生折射液态玻璃视觉效果，支持浅色、暗色与 AMOLED 纯黑主题。
 - **主页 LKM 与多源 APK 更新检测**：主页自动对比当前运行的 LKM 版本与 APK 内置版本，落后时直接提示刷入新版 LKM；内置 GitHub API、镜像代理（`gh-proxy.com` / `ghfast.top`）及 jsDelivr 多源更新检查，优化国内网络可用性。
 
-### 模块生态兼容与自动适配（v2.09–v2.11）
+### 模块生态兼容、双语与安全护栏（v2.09–v2.12）
 - **零改动兼容上游与模块 WebUI**：原生支持标准 KernelSU Magic Mount 与 Metamodule；寄生工作台与 `Standalone Console v3.4` 会在 `/modweb/<id>/` 自动注入 `modbridge.js` 与 `window.hydra`，第三方模块无需单独适配即可直接在浏览器打开 WebUI。
 - **独立 `Hydra` 标签页与 SUSFS 内核隐蔽引擎**：
   - 底部第 5 个专属 `Hydra` 标签页集中管理隐蔽状态、健康体检、内核级 `uname` / `pathhide` 与 `SUSFS v2.3.0` 控制（`hide-mounts`、`AVC` 日志伪装、`Bootconfig/Cmdline` 本机脱敏绿色预设、自定义 `sus_path` / `sus_map`），支持开机自动重放与 `resetprop` 一致性联锁对齐 `ro.boot.*`。
@@ -57,6 +59,10 @@
 - **社区配置订阅、仓库镜像与 KPM（Beta）**：
   - 支持隐蔽规则 JSON 脱敏导出 / URL 订阅（带变更预览与一键回滚快照）、一键复制脱敏 Markdown 诊断报告，以及模块仓库可选 GitHub 镜像加速前缀；
   - 新增 **`KPM 内核补丁模块 (Beta)`** 管理面板（`ksud kpm`），支持 `.kpm` 文件 ELF64 元数据解析、`/data/adb/hydra/kpm/` 本地托管、标准 KernelPatch SuperCall 探测及控制指令（开机自启默认关闭，安全模式自动跳过）。
+- **全量中英双语、刷前预检与工程保障（`v2.12`）**：
+  - **EN / `zh-rCN` 全量双语**：抽离 `Hydra` 功能页、社区扩展面板与隐匿体检中心全部界面文案至中英文资源文件；
+  - **模块刷前安全预检 & 内置预设**：刷入模块压缩包前自动解析 `module.prop` 并提示元模块冲突/缺失清单/版本覆盖风险；App Profile 页内置 3 套最小权限隔离模板；
+  - **社区静态源、自动化回归与通知**：新增 [community/stealth-presets.json](community/stealth-presets.json)、[community/device-matrix.json](community/device-matrix.json)、`scripts/regression_check.py` 回归套件，以及 Telegram 频道 + NapCatQQ 群聊发布通知脚本 [scripts/notify_release.py](scripts/notify_release.py)。
 
 ---
 
@@ -119,7 +125,7 @@ git checkout dev
 1. **`v2.09`（已完成）**：修复寄生工作台与 `Standalone Console v3.3` 模块/授权/WebUI 协议，将 Hydra 自研隐蔽与控制台能力拆分为底部第 5 个独立 `Hydra` 标签页。
 2. **`v2.10`（已完成）**：在 `ksud susfs` 与 `Hydra` 页接入完整 SUSFS 隐蔽控制（挂载隐藏、AVC 伪装、Cmdline 伪装、路径/Map 规则持久化与开机重放），APK 产物命名统一切换为 `HydraSU_*`。
 3. **`v2.11`（已完成）**：落地 SUSFS + `resetprop` 一致性联锁、模块自动适配与 WebUI 垫片（控制台 `v3.4`）、社区规则订阅与脱敏诊断导出、仓库镜像加速，以及 **`KPM (Beta)`** 支持。
-4. **`v2.12`（下一站）**：全量中英文双语国际化、模块刷入前安全预检、官方静态社区规则源与回归测试套件。
+4. **`v2.12`（已完成）**：全量中英文双语国际化、模块刷前安全预检与内置 3 套隔离预设模板、`scripts/regression_check.py` 自动化回归套件、官方静态社区规则/设备矩阵源，以及 Telegram / NapCatQQ 发版通知流水线。
 
 ---
 

@@ -1,0 +1,64 @@
+{
+  "catalogVersion": "1.0",
+  "schema": "hydrasu-stealth-v1",
+  "updatedAt": "2026-12-18",
+  "presets": [
+    {
+      "id": "daily_balanced",
+      "name": "Daily Balanced Stealth",
+      "description": "Balanced configuration with kernel uname hide, pathhide, mount hiding, resetprop sync, and module auto-adapt enabled without aggressive cmdline spoofing.",
+      "config": {
+        "schema": "hydrasu-stealth-v1",
+        "unameHide": true,
+        "unameName": "",
+        "pathHide": true,
+        "hideMounts": true,
+        "avcSpoof": false,
+        "susfsLog": false,
+        "syncProps": true,
+        "autoAdapt": true,
+        "cmdline": "",
+        "paths": [],
+        "maps": []
+      }
+    },
+    {
+      "id": "strict_stealth",
+      "name": "Strict Environment Stealth",
+      "description": "Full SUSFS stealth profile combining uname/pathhide, non-SU mount hiding, AVC spoofing, resetprop Verified Boot alignment, green cmdline parameters, and module auto-adapt.",
+      "config": {
+        "schema": "hydrasu-stealth-v1",
+        "unameHide": true,
+        "unameName": "",
+        "pathHide": true,
+        "hideMounts": true,
+        "avcSpoof": true,
+        "susfsLog": false,
+        "syncProps": true,
+        "autoAdapt": true,
+        "cmdline": "androidboot.verifiedbootstate=green androidboot.vbmeta.device_state=locked androidboot.flash.locked=1 androidboot.warranty_bit=0",
+        "paths": [],
+        "maps": []
+      }
+    },
+    {
+      "id": "diagnostic_safe",
+      "name": "Diagnostic & Safe Baseline",
+      "description": "Minimal intrusion profile enabling SUSFS debug logging while disabling aggressive path/mount hiding for module debugging and conflict triage.",
+      "config": {
+        "schema": "hydrasu-stealth-v1",
+        "unameHide": false,
+        "unameName": "",
+        "pathHide": false,
+        "hideMounts": false,
+        "avcSpoof": false,
+        "susfsLog": true,
+        "syncProps": true,
+        "autoAdapt": true,
+        "cmdline": "",
+        "paths": [],
+        "maps": []
+      }
+    }
+  ]
+}
