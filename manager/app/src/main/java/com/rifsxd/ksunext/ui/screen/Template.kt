@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
@@ -45,9 +46,38 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.result.ResultRecipient
 import com.ramcosta.composedestinations.result.getOr
 import com.rifsxd.ksunext.R
+import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
+import com.rifsxd.ksunext.ui.liquid.LiquidTonalButton
 import com.rifsxd.ksunext.ui.viewmodel.TemplateViewModel
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+
+private data class HydraBuiltinPreset(
+    val id: String,
+    val titleRes: Int,
+    val json: String,
+)
+
+private val HYDRA_BUILTIN_PRESETS = listOf(
+    HydraBuiltinPreset(
+        id = "hydrasu.minimal_shell",
+        titleRes = R.string.hydra_tpl_minimal_name,
+        json = """{"id":"hydrasu.minimal_shell","name":"Minimal Shell (UID 2000)","description":"Isolated non-root shell profile with only SHELL and INET supplementary groups","author":"HydraSU","namespace":"INDIVIDUAL","uid":2000,"gid":2000,"groups":["SHELL","INET"],"capabilities":[],"context":"u:r:ksu:s0","flags":["NO_NEW_PRIVS"],"locales":{"zh":{"name":"受限 Shell 预设 (UID 2000)","description":"隔离的桌面非 Root Shell 环境，仅保留 SHELL 与网络组权限"}}}""",
+    ),
+    HydraBuiltinPreset(
+        id = "hydrasu.scoped_debug",
+        titleRes = R.string.hydra_tpl_scoped_name,
+        json = """{"id":"hydrasu.scoped_debug","name":"Scoped Debug (Individual)","description":"Isolated namespace diagnostic profile with read-search and packet inspection","author":"HydraSU","namespace":"INDIVIDUAL","uid":0,"gid":0,"groups":["INET","LOG","READPROC"],"capabilities":["CAP_DAC_READ_SEARCH","CAP_NET_RAW"],"context":"u:r:ksu:s0","flags":["NO_NEW_PRIVS"],"locales":{"zh":{"name":"定向调试预设 (独立命名空间)","description":"独立命名空间诊断环境，保留只读穿透、日志及抓包能力"}}}""",
+    ),
+    HydraBuiltinPreset(
+        id = "hydrasu.isolated_net",
+        titleRes = R.string.hydra_tpl_net_name,
+        json = """{"id":"hydrasu.isolated_net","name":"Isolated Net Admin","description":"Isolated namespace network routing and socket binding profile without full root caps","author":"HydraSU","namespace":"INDIVIDUAL","uid":0,"gid":0,"groups":["INET","NET_RAW","NET_ADMIN"],"capabilities":["CAP_NET_ADMIN","CAP_NET_RAW","CAP_NET_BIND_SERVICE"],"context":"u:r:ksu:s0","flags":["NO_NEW_PRIVS"],"locales":{"zh":{"name":"隔离网络管理预设","description":"独立命名空间网络配置模板，仅开放路由与低端口绑定能力"}}}""",
+    ),
+)
+
+private fun allBuiltinTemplatesJsonArray(): String =
+    HYDRA_BUILTIN_PRESETS.joinToString(prefix = "[", postfix = "]", separator = ",") { it.json }
 
 /**
  * @author weishu
@@ -105,6 +135,18 @@ fun AppProfileTemplateScreen(
                     Toast.makeText(context, msg, Toast.LENGTH_SHORT).show()
                 }
             }
+            val importTemplatePayload = fun(payload: String) {
+                scope.launch {
+                    viewModel.importTemplates(
+                        payload,
+                        {
+                            showToast(context.getString(R.string.app_profile_template_import_success))
+                            viewModel.fetchTemplates(false)
+                        },
+                        showToast
+                    )
+                }
+            }
                     TopBar(
                         onBack = dropUnlessResumed { navigator.popBackStack() },
                 
@@ -139,6 +181,9 @@ fun AppProfileTemplateScreen(
 
                             }
                         },
+                        onRestorePresets = {
+                            importTemplatePayload(allBuiltinTemplatesJsonArray())
+                        },
                         onCreate = {
                             navigator.navigate(
                                 TemplateEditorScreenDestination(
@@ -154,6 +199,30 @@ fun AppProfileTemplateScreen(
         floatingActionButton = {},
         contentWindowInsets = WindowInsets.safeDrawing.only(WindowInsetsSides.Top + WindowInsetsSides.Horizontal)
     ) { innerPadding ->
+        val presetContext = LocalContext.current
+        val importPresetFromBody = fun(payload: String) {
+            scope.launch {
+                viewModel.importTemplates(
+                    payload,
+                    {
+                        scope.launch(Dispatchers.Main) {
+                            Toast.makeText(
+                                presetContext,
+                                presetContext.getString(R.string.app_profile_template_import_success),
+                                Toast.LENGTH_SHORT
+                            ).show()
+                        }
+                        viewModel.fetchTemplates(false)
+                    },
+                    { err ->
+                        scope.launch(Dispatchers.Main) {
+                            Toast.makeText(presetContext, err, Toast.LENGTH_SHORT).show()
+                        }
+                    }
+                )
+            }
+        }
+
         PullToRefreshBox(
             modifier = Modifier.padding(innerPadding),
             isRefreshing = viewModel.isRefreshing,
@@ -166,6 +235,8 @@ fun AppProfileTemplateScreen(
             val navBarEnabled = LocalNavBarEnabled.current
             val isNavBarHidden = (scrollState?.isScrollingDown?.value ?: false) || (navBarEnabled?.value == false)
             val navBarPadding = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + if (isNavBarHidden) 0.dp else 112.dp
+            val existingIds = viewModel.templateList.mapTo(HashSet()) { it.id }
+            val missingPresets = HYDRA_BUILTIN_PRESETS.filter { it.id !in existingIds }
 
             LazyColumn(
                 state = listState,
@@ -184,8 +255,72 @@ fun AppProfileTemplateScreen(
                     bottom = 16.dp + navBarPadding
                 )
             ) {
+                if (missingPresets.isNotEmpty()) {
+                    item(key = "hydra_builtin_presets") {
+                        HydraPresetTemplatesCard(
+                            presets = missingPresets,
+                            onImportAll = { importPresetFromBody(allBuiltinTemplatesJsonArray()) },
+                            onImportSingle = { preset -> importPresetFromBody(preset.json) },
+                        )
+                    }
+                }
                 items(viewModel.templateList, key = { it.id }) { app ->
                     TemplateItem(navigator, app)
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun HydraPresetTemplatesCard(
+    presets: List<HydraBuiltinPreset>,
+    onImportAll: () -> Unit,
+    onImportSingle: (HydraBuiltinPreset) -> Unit,
+) {
+    LiquidGlassCard(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+        shape = RoundedCornerShape(16.dp),
+    ) {
+        Column(
+            modifier = Modifier.padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.hydra_tpl_card_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.hydra_tpl_card_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            presets.forEach { preset ->
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = stringResource(preset.titleRes),
+                        style = MaterialTheme.typography.bodySmall,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(Modifier.width(8.dp))
+                    LiquidTonalButton(onClick = { onImportSingle(preset) }) {
+                        Text(stringResource(R.string.hydra_tpl_import_one))
+                    }
+                }
+            }
+            if (presets.size > 1) {
+                LiquidTonalButton(
+                    onClick = onImportAll,
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Text(stringResource(R.string.hydra_tpl_import_all))
                 }
             }
         }
@@ -268,6 +403,7 @@ private fun TopBar(
     onBack: () -> Unit,
     onImport: () -> Unit = {},
     onExport: () -> Unit = {},
+    onRestorePresets: () -> Unit = {},
     onCreate: () -> Unit = {},
     scrollBehavior: TopAppBarScrollBehavior? = null
 ) {
@@ -315,6 +451,12 @@ private fun TopBar(
                         Text(stringResource(id = R.string.app_profile_export_to_clipboard))
                     }, onClick = {
                         onExport()
+                        showDropdown = false
+                    })
+                    DropdownMenuItem(text = {
+                        Text(stringResource(id = R.string.hydra_tpl_restore_menu))
+                    }, onClick = {
+                        onRestorePresets()
                         showDropdown = false
                     })
                 }

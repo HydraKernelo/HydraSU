@@ -70,6 +70,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -77,6 +78,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.ParasiteService
+import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.liquid.LiquidButton
 import com.rifsxd.ksunext.ui.liquid.LiquidDialogSurface
 import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
@@ -671,7 +673,7 @@ fun HydraStealthHealthCard(
                     verticalArrangement = Arrangement.spacedBy(4.dp),
                 ) {
                     Text(
-                        text = "HydraSU 隐匿体检",
+                        text = stringResource(R.string.hydra_center_health_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -838,12 +840,12 @@ fun HydraStealthDiagnosticsDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "HydraSU 隐匿链路诊断",
+                        text = stringResource(R.string.hydra_center_diag_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "检测本地端口 38214、配套模块、SELinux 放行与访问密钥",
+                        text = stringResource(R.string.hydra_center_diag_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1283,12 +1285,12 @@ fun HydraUltimateStealthWizardDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "极致隐藏 · 无管理器向导",
+                        text = stringResource(R.string.hydra_center_ult_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = "按顺序完成以下步骤后，卸载管理器即可通过浏览器访问 127.0.0.1:38214 管理 root",
+                        text = stringResource(R.string.hydra_center_ult_subtitle),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1554,14 +1556,14 @@ fun HydraSelinuxFixPromptDialog(
                         modifier = Modifier.size(22.dp),
                     )
                     Text(
-                        text = "安装 SELinux 修复模块",
+                        text = stringResource(R.string.hydra_center_selinux_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                 }
 
                 Text(
-                    text = "检测到内核名伪装已开启，但尚未安装 HydraSU SELinux Fix 模块。系统默认会拦截内核读取 /data/adb/hydra 配置，安装此 2KB 放行模块并重启即可生效。",
+                    text = stringResource(R.string.hydra_center_selinux_subtitle),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -1624,12 +1626,14 @@ fun HydraDisguisePickerDialog(
             ) {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = "选择桌面伪装外观",
+                        text = stringResource(R.string.hydra_center_disguise_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
-                        text = if (iconHidden) "当前已启用「隐藏桌面图标」，切换将在恢复图标后展示" else "切换不同的系统组件名称降低特征识别风险",
+                        text = stringResource(
+                            if (iconHidden) R.string.hydra_center_disguise_hidden else R.string.hydra_center_disguise_hint
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -1737,7 +1741,7 @@ fun HydraQuietModeDialog(
                         modifier = Modifier.size(22.dp),
                     )
                     Text(
-                        text = if (active) "退出临检静音模式" else "临检静音模式",
+                        text = stringResource(if (active) R.string.hydra_center_quiet_exit else R.string.hydra_center_quiet_enter),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
@@ -1906,16 +1910,16 @@ fun HydraAuditLogDialog(
                     )
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = "探测与审计日志",
+                            text = stringResource(R.string.hydra_center_audit_title),
                             style = MaterialTheme.typography.titleMedium,
                             fontWeight = FontWeight.SemiBold,
                         )
                         Text(
                             text = when {
-                                snap == null -> "正在读取内核审计缓冲…"
-                                !snap.sulogSupported -> "内核未启用 sulog · 仅展示 dmesg 轨迹"
-                                snap.sulogEnabled -> "sulog 监控已开启 · 实时追踪提权与拦截"
-                                else -> "sulog 当前关闭 · 可右侧开启或查看 dmesg"
+                                snap == null -> stringResource(R.string.hydra_center_audit_loading)
+                                !snap.sulogSupported -> stringResource(R.string.hydra_center_audit_no_sulog)
+                                snap.sulogEnabled -> stringResource(R.string.hydra_center_audit_sulog_on)
+                                else -> stringResource(R.string.hydra_center_audit_sulog_off)
                             },
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,

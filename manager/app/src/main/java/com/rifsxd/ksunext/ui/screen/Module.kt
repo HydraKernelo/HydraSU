@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.outlined.Wysiwyg
@@ -128,6 +130,7 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
     var zipUris by remember { mutableStateOf<List<Uri>>(emptyList()) }
 
     var showConfirmDialog by remember { mutableStateOf(false) }
+    var pendingFlashAudits by remember { mutableStateOf<List<ZipUtils.ModuleZipAudit>>(emptyList()) }
 
     val webUILauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.StartActivityForResult()
@@ -159,11 +162,12 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
             return@rememberLauncherForActivityResult
         }
 
-        viewModel.updateZipUris(uris)
-
-        navigator.navigate(FlashScreenDestination(FlashIt.FlashModules(uris)))
-        viewModel.clearZipUris()
-        viewModel.markNeedRefresh()
+        scope.launch(Dispatchers.IO) {
+            val audits = uris.map { ZipUtils.inspectModuleZip(context, it) }
+            withContext(Dispatchers.Main) {
+                pendingFlashAudits = audits
+            }
+        }
     }
 
     val listState = rememberLazyListState()
@@ -538,6 +542,156 @@ fun ModuleScreen(navigator: DestinationsNavigator) {
             }
         }
     }
+
+    if (pendingFlashAudits.isNotEmpty()) {
+        val activeMeta = viewModel.moduleList.firstOrNull { it.isMetaModule && it.enabled }
+        PreFlashSafetyDialog(
+            audits = pendingFlashAudits,
+            activeMetamodule = activeMeta,
+            installedModules = viewModel.moduleList,
+            onDismiss = { pendingFlashAudits = emptyList() },
+            onConfirm = {
+                val uris = pendingFlashAudits.map { it.uri }
+                pendingFlashAudits = emptyList()
+                viewModel.updateZipUris(uris)
+                navigator.navigate(FlashScreenDestination(FlashIt.FlashModules(uris)))
+                viewModel.clearZipUris()
+                viewModel.markNeedRefresh()
+            }
+        )
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PreFlashSafetyDialog(
+    audits: List<ZipUtils.ModuleZipAudit>,
+    activeMetamodule: ModuleViewModel.ModuleInfo?,
+    installedModules: List<ModuleViewModel.ModuleInfo>,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                text = stringResource(R.string.hydra_preflash_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 360.dp)
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                audits.forEach { audit ->
+                    val existing = audit.id.takeIf { it.isNotBlank() }?.let { id ->
+                        installedModules.firstOrNull { it.id == id }
+                    }
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
+                        shape = RoundedCornerShape(10.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier.padding(12.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(
+                                text = audit.name.ifBlank {
+                                    audit.displayName.ifBlank { stringResource(R.string.hydra_preflash_unknown_mod) }
+                                },
+                                style = MaterialTheme.typography.bodyMedium,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            if (audit.hasModuleProp) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.hydra_preflash_meta_line,
+                                        audit.id.ifBlank { "-" },
+                                        audit.version.ifBlank { "-" },
+                                        audit.author.ifBlank { "-" },
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+
+                            val capTags = buildList {
+                                if (audit.hasWebRoot) add(stringResource(R.string.hydra_preflash_tag_webui))
+                                if (audit.hasHydraStealthConf) add(stringResource(R.string.hydra_preflash_tag_stealth))
+                                if (audit.hasZygiskSo) add(stringResource(R.string.hydra_preflash_tag_zygisk))
+                                if (audit.hasSystemDir) add(stringResource(R.string.hydra_preflash_tag_system))
+                                if (audit.isMetamodule) add(stringResource(R.string.hydra_preflash_tag_meta))
+                            }
+                            if (capTags.isNotEmpty()) {
+                                FlowRow(
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    capTags.forEach { tag ->
+                                        Surface(
+                                            color = MaterialTheme.colorScheme.secondaryContainer,
+                                            shape = RoundedCornerShape(6.dp),
+                                        ) {
+                                            Text(
+                                                text = tag,
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                                            )
+                                        }
+                                    }
+                                }
+                            }
+
+                            if (!audit.hasModuleProp) {
+                                Text(
+                                    text = stringResource(R.string.hydra_preflash_warn_no_prop),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                            if (audit.isMetamodule && activeMetamodule != null && activeMetamodule.id != audit.id) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.hydra_preflash_warn_meta_conflict,
+                                        activeMetamodule.name.ifBlank { activeMetamodule.id }
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.error,
+                                )
+                            }
+                            if (existing != null) {
+                                Text(
+                                    text = stringResource(
+                                        R.string.hydra_preflash_warn_overwrite,
+                                        existing.version.ifBlank { existing.id }
+                                    ),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm) {
+                Text(stringResource(R.string.hydra_preflash_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(android.R.string.cancel))
+            }
+        },
+    )
 }
 
 @OptIn(ExperimentalMaterial3Api::class)

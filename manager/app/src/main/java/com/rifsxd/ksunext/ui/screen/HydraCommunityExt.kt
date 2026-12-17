@@ -19,10 +19,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rifsxd.ksunext.BuildConfig
 import com.rifsxd.ksunext.Natives
+import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.component.SwitchItem
 import com.rifsxd.ksunext.ui.liquid.LiquidButton
 import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
@@ -77,7 +79,7 @@ internal suspend fun loadStealthBackupSnapshot(): String? = withContext(Dispatch
     txt.ifBlank { null }
 }
 
-internal suspend fun applyStealthPresetJson(rawJson: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
+internal suspend fun applyStealthPresetJson(context: Context, rawJson: String): Pair<Boolean, String> = withContext(Dispatchers.IO) {
     runCatching {
         val obj = JSONObject(rawJson)
         saveStealthBackupSnapshot()
@@ -131,9 +133,9 @@ internal suspend fun applyStealthPresetJson(rawJson: String): Pair<Boolean, Stri
                 if (entry.isNotEmpty()) addSusfsMap(entry)
             }
         }
-        true to "已保存回滚快照并应用预设配置"
+        true to context.getString(R.string.hydra_comm_preset_applied)
     }.getOrElse { e ->
-        false to (e.message ?: "JSON 解析或应用失败")
+        false to (e.message ?: context.getString(R.string.hydra_comm_json_err))
     }
 }
 
@@ -165,18 +167,24 @@ internal suspend fun buildSanitizedDiagnosticsReport(): String = withContext(Dis
     }.trim()
 }
 
-private fun summarizePresetPreview(rawJson: String): Result<String> = runCatching {
+private fun summarizePresetPreview(context: Context, rawJson: String): Result<String> = runCatching {
     val obj = JSONObject(rawJson)
     val paths = obj.optJSONArray("paths")?.length() ?: 0
     val maps = obj.optJSONArray("maps")?.length() ?: 0
     val cmd = obj.optString("cmdline", "")
-    buildString {
-        appendLine("Schema: ${obj.optString("schema", "custom")}")
-        appendLine("隐藏内核名: ${obj.optBoolean("unameHide")} | 路径隐藏: ${obj.optBoolean("pathHide")}")
-        appendLine("隐藏挂载: ${obj.optBoolean("hideMounts")} | AVC 伪装: ${obj.optBoolean("avcSpoof")}")
-        appendLine("属性联锁 (resetprop): ${obj.optBoolean("syncProps")} | 自动适配: ${obj.optBoolean("autoAdapt")}")
-        appendLine("Cmdline 长度: ${cmd.length} 字节 | 路径规则: $paths | Map 规则: $maps")
-    }.trim()
+    context.getString(
+        R.string.hydra_comm_preview_summary,
+        obj.optString("schema", "custom"),
+        obj.optBoolean("unameHide").toString(),
+        obj.optBoolean("pathHide").toString(),
+        obj.optBoolean("hideMounts").toString(),
+        obj.optBoolean("avcSpoof").toString(),
+        obj.optBoolean("syncProps").toString(),
+        obj.optBoolean("autoAdapt").toString(),
+        cmd.length,
+        paths,
+        maps
+    ).trim()
 }
 
 @Composable
@@ -208,12 +216,12 @@ internal fun HydraCommunityPresetsCard(
             verticalArrangement = Arrangement.spacedBy(10.dp)
         ) {
             Text(
-                text = "社区配置与脱敏诊断",
+                text = stringResource(R.string.hydra_comm_title),
                 style = MaterialTheme.typography.titleMedium,
                 fontWeight = FontWeight.SemiBold,
             )
             Text(
-                text = "导入或订阅社区隐蔽 JSON（应用前可预览并自动留存回滚快照，导出自动剔除密钥与隐私）",
+                text = stringResource(R.string.hydra_comm_summary),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -226,10 +234,10 @@ internal fun HydraCommunityPresetsCard(
                     onClick = {
                         scope.launch {
                             val json = exportSanitizedStealthJson()
-                            copyToClipboard("hydrasu_preset", json, "已复制脱敏隐蔽配置 JSON")
+                            copyToClipboard("hydrasu_preset", json, context.getString(R.string.hydra_comm_exported_toast))
                         }
                     }
-                ) { Text("导出 JSON") }
+                ) { Text(stringResource(R.string.hydra_comm_export_btn)) }
 
                 LiquidTonalButton(
                     onClick = {
@@ -238,35 +246,39 @@ internal fun HydraCommunityPresetsCard(
                         if (clip.startsWith("{")) importInput = clip
                         showImportDialog = true
                     }
-                ) { Text("导入 / 订阅") }
+                ) { Text(stringResource(R.string.hydra_comm_import_btn)) }
 
                 LiquidTonalButton(
                     onClick = {
                         scope.launch {
                             val snap = loadStealthBackupSnapshot()
                             if (snap == null) {
-                                Toast.makeText(context, "暂无历史回滚快照", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.hydra_comm_no_backup), Toast.LENGTH_SHORT).show()
                             } else {
-                                val (ok, msg) = applyStealthPresetJson(snap)
-                                Toast.makeText(context, if (ok) "已回滚到上次应用前的配置" else msg, Toast.LENGTH_LONG).show()
+                                val (ok, msg) = applyStealthPresetJson(context, snap)
+                                Toast.makeText(
+                                    context,
+                                    if (ok) context.getString(R.string.hydra_comm_rolled_back) else msg,
+                                    Toast.LENGTH_LONG
+                                ).show()
                                 onStealthStateChanged()
                             }
                         }
                     }
-                ) { Text("一键回滚") }
+                ) { Text(stringResource(R.string.hydra_comm_rollback_btn)) }
             }
 
             LiquidTonalButton(
                 onClick = {
                     scope.launch {
                         val md = buildSanitizedDiagnosticsReport()
-                        copyToClipboard("hydrasu_diag", md, "已复制脱敏 Markdown 体检单，可直接粘贴到 GitHub Issue")
+                        copyToClipboard("hydrasu_diag", md, context.getString(R.string.hydra_comm_diag_copied))
                     }
                 }
             ) {
                 Icon(Icons.Outlined.BugReport, contentDescription = null, modifier = Modifier.size(18.dp))
                 Spacer(Modifier.width(6.dp))
-                Text("复制脱敏诊断报告")
+                Text(stringResource(R.string.hydra_comm_diag_btn))
             }
         }
     }
@@ -277,13 +289,13 @@ internal fun HydraCommunityPresetsCard(
                 showImportDialog = false
                 previewJson = null
             },
-            title = { Text("导入或订阅隐蔽预设") },
+            title = { Text(stringResource(R.string.hydra_comm_dialog_title)) },
             text = {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     OutlinedTextField(
                         value = subscribeUrl,
                         onValueChange = { subscribeUrl = it },
-                        label = { Text("社区 JSON 订阅地址 (https://...)") },
+                        label = { Text(stringResource(R.string.hydra_comm_url_label)) },
                         singleLine = true,
                         shape = RoundedCornerShape(6.dp),
                         modifier = Modifier.fillMaxWidth()
@@ -303,19 +315,23 @@ internal fun HydraCommunityPresetsCard(
                                     fetchingUrl = false
                                     fetched.onSuccess { text ->
                                         importInput = text
-                                        summarizePresetPreview(text).onSuccess { sum ->
+                                        summarizePresetPreview(context, text).onSuccess { sum ->
                                             previewJson = text
                                             previewSummary = sum
                                         }.onFailure {
-                                            Toast.makeText(context, "远端内容不是有效 JSON", Toast.LENGTH_SHORT).show()
+                                            Toast.makeText(context, context.getString(R.string.hydra_comm_invalid_remote_json), Toast.LENGTH_SHORT).show()
                                         }
                                     }.onFailure {
-                                        Toast.makeText(context, "拉取失败: ${it.message}", Toast.LENGTH_SHORT).show()
+                                        Toast.makeText(
+                                            context,
+                                            context.getString(R.string.hydra_comm_fetch_err, it.message ?: ""),
+                                            Toast.LENGTH_SHORT
+                                        ).show()
                                     }
                                 }
                             }
                         }
-                    ) { Text(if (fetchingUrl) "拉取中…" else "从 URL 拉取并预览") }
+                    ) { Text(stringResource(if (fetchingUrl) R.string.hydra_comm_fetching else R.string.hydra_comm_fetch_btn)) }
 
                     OutlinedTextField(
                         value = importInput,
@@ -323,7 +339,7 @@ internal fun HydraCommunityPresetsCard(
                             importInput = it
                             previewJson = null
                         },
-                        label = { Text("或直接粘贴 JSON 配置") },
+                        label = { Text(stringResource(R.string.hydra_comm_paste_label)) },
                         minLines = 3,
                         maxLines = 6,
                         shape = RoundedCornerShape(6.dp),
@@ -351,19 +367,19 @@ internal fun HydraCommunityPresetsCard(
                     TextButton(
                         onClick = {
                             val txt = importInput.trim()
-                            summarizePresetPreview(txt).onSuccess { sum ->
+                            summarizePresetPreview(context, txt).onSuccess { sum ->
                                 previewJson = txt
                                 previewSummary = sum
                             }.onFailure {
-                                Toast.makeText(context, "JSON 格式无效", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, context.getString(R.string.hydra_comm_invalid_json), Toast.LENGTH_SHORT).show()
                             }
                         }
-                    ) { Text("校验预览") }
+                    ) { Text(stringResource(R.string.hydra_comm_preview_btn)) }
                 } else {
                     TextButton(
                         onClick = {
                             scope.launch {
-                                val (ok, msg) = applyStealthPresetJson(targetJson)
+                                val (ok, msg) = applyStealthPresetJson(context, targetJson)
                                 Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
                                 if (ok) {
                                     showImportDialog = false
@@ -372,7 +388,7 @@ internal fun HydraCommunityPresetsCard(
                                 }
                             }
                         }
-                    ) { Text("确认应用") }
+                    ) { Text(stringResource(R.string.hydra_comm_apply_btn)) }
                 }
             },
             dismissButton = {
@@ -381,7 +397,7 @@ internal fun HydraCommunityPresetsCard(
                         showImportDialog = false
                         previewJson = null
                     }
-                ) { Text("取消") }
+                ) { Text(stringResource(android.R.string.cancel)) }
             }
         )
     }
@@ -419,14 +435,18 @@ internal fun HydraKpmBetaCard(
             val result = runCatching {
                 context.contentResolver.openInputStream(uri)?.use { input ->
                     tmpFile.outputStream().use { output -> input.copyTo(output) }
-                } ?: error("无法读取所选文件")
+                } ?: error(context.getString(R.string.hydra_kpm_read_err))
                 storeKpmModule(tmpFile.absolutePath)
-            }.getOrElse { false to (it.message ?: "导入异常") }
+            }.getOrElse { false to (it.message ?: context.getString(R.string.hydra_kpm_import_err)) }
             runCatching { tmpFile.delete() }
             withContext(Dispatchers.Main) {
                 Toast.makeText(
                     context,
-                    if (result.first) "已校验并托管 KPM (Beta)" else "校验失败: ${result.second}",
+                    if (result.first) {
+                        context.getString(R.string.hydra_kpm_staged_ok)
+                    } else {
+                        context.getString(R.string.hydra_kpm_staged_fail, result.second)
+                    },
                     Toast.LENGTH_LONG
                 ).show()
                 refreshKpm()
@@ -452,15 +472,15 @@ internal fun HydraKpmBetaCard(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "KPM 内核补丁模块 (Beta)",
+                        text = stringResource(R.string.hydra_kpm_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = if (kpmStatus.runtimeSupported) {
-                            "运行时已就绪 (${kpmStatus.runtimeVersion}) · Beta 实验功能"
+                            stringResource(R.string.hydra_kpm_runtime_ready, kpmStatus.runtimeVersion)
                         } else {
-                            "标准 GKI LKM 未内置 KPM 运行时（Beta：可预先校验并托管 .kpm 文件）"
+                            stringResource(R.string.hydra_kpm_runtime_absent)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -469,13 +489,13 @@ internal fun HydraKpmBetaCard(
                 Spacer(Modifier.width(8.dp))
                 LiquidButton(
                     onClick = { kpmPicker.launch(arrayOf("*/*")) }
-                ) { Text("导入 .kpm") }
+                ) { Text(stringResource(R.string.hydra_kpm_import_btn)) }
             }
 
             SwitchItem(
                 icon = Icons.Outlined.DeveloperBoard,
-                title = "开机自动加载已托管 KPM (Beta)",
-                summary = "默认关闭；安全模式下会自动跳过，仅在 KPM 运行时激活时生效",
+                title = stringResource(R.string.hydra_kpm_autoload_title),
+                summary = stringResource(R.string.hydra_kpm_autoload_summary),
                 checked = autoload,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -486,7 +506,9 @@ internal fun HydraKpmBetaCard(
                         if (ok) autoload = checked
                         Toast.makeText(
                             context,
-                            if (ok) "KPM 自启开关已保存" else "保存失败",
+                            context.getString(
+                                if (ok) R.string.hydra_kpm_autoload_saved else R.string.hydra_kpm_save_fail
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                         refreshKpm()
@@ -529,28 +551,38 @@ internal fun HydraKpmBetaCard(
                                             scope.launch(Dispatchers.IO) {
                                                 val (ok, msg) = loadKpmModule("$HYDRA_CFG_DIR/kpm/${mod.fileName}")
                                                 withContext(Dispatchers.Main) {
-                                                    Toast.makeText(context, msg.ifBlank { if (ok) "已加载" else "加载失败" }, Toast.LENGTH_LONG).show()
+                                                    Toast.makeText(
+                                                        context,
+                                                        msg.ifBlank {
+                                                            context.getString(if (ok) R.string.hydra_kpm_loaded else R.string.hydra_kpm_load_fail)
+                                                        },
+                                                        Toast.LENGTH_LONG
+                                                    ).show()
                                                 }
                                             }
                                         }
-                                    ) { Text("加载") }
+                                    ) { Text(stringResource(R.string.hydra_kpm_load_btn)) }
                                     LiquidTonalButton(
                                         onClick = {
                                             controlTarget = mod.name
                                             controlArgs = ""
                                         }
-                                    ) { Text("控制") }
+                                    ) { Text(stringResource(R.string.hydra_kpm_control_btn)) }
                                     LiquidTonalButton(
                                         onClick = {
                                             scope.launch(Dispatchers.IO) {
                                                 val ok = removeKpmModule(mod.fileName)
                                                 withContext(Dispatchers.Main) {
-                                                    Toast.makeText(context, if (ok) "已移除" else "移除失败", Toast.LENGTH_SHORT).show()
+                                                    Toast.makeText(
+                                                        context,
+                                                        context.getString(if (ok) R.string.hydra_kpm_removed else R.string.hydra_kpm_remove_fail),
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
                                                     refreshKpm()
                                                 }
                                             }
                                         }
-                                    ) { Text("移除") }
+                                    ) { Text(stringResource(R.string.hydra_kpm_remove_btn)) }
                                 }
                             }
                         }
@@ -564,12 +596,12 @@ internal fun HydraKpmBetaCard(
     if (activeCtl != null) {
         AlertDialog(
             onDismissRequest = { controlTarget = null },
-            title = { Text("KPM 控制 ($activeCtl · Beta)") },
+            title = { Text(stringResource(R.string.hydra_kpm_ctl_title, activeCtl)) },
             text = {
                 OutlinedTextField(
                     value = controlArgs,
                     onValueChange = { controlArgs = it },
-                    label = { Text("输入控制指令参数") },
+                    label = { Text(stringResource(R.string.hydra_kpm_ctl_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -583,15 +615,21 @@ internal fun HydraKpmBetaCard(
                         scope.launch(Dispatchers.IO) {
                             val (ok, msg) = controlKpmModule(name, arg)
                             withContext(Dispatchers.Main) {
-                                Toast.makeText(context, msg.ifBlank { if (ok) "指令已发送" else "执行失败" }, Toast.LENGTH_LONG).show()
+                                Toast.makeText(
+                                    context,
+                                    msg.ifBlank {
+                                        context.getString(if (ok) R.string.hydra_kpm_ctl_sent else R.string.hydra_kpm_ctl_fail)
+                                    },
+                                    Toast.LENGTH_LONG
+                                ).show()
                                 controlTarget = null
                             }
                         }
                     }
-                ) { Text("发送") }
+                ) { Text(stringResource(R.string.hydra_kpm_send_btn)) }
             },
             dismissButton = {
-                TextButton(onClick = { controlTarget = null }) { Text("关闭") }
+                TextButton(onClick = { controlTarget = null }) { Text(stringResource(R.string.hydra_kpm_close_btn)) }
             }
         )
     }

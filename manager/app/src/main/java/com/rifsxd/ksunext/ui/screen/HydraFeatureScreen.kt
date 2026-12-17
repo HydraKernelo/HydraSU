@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.ramcosta.composedestinations.annotation.Destination
@@ -28,6 +29,7 @@ import com.ramcosta.composedestinations.annotation.RootGraph
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.ParasiteService
+import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.LocalNavBarEnabled
 import com.rifsxd.ksunext.ui.LocalScrollState
 import com.rifsxd.ksunext.ui.component.SwitchItem
@@ -99,7 +101,7 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                 TopAppBar(
                     title = {
                         Text(
-                            text = "Hydra 特色功能",
+                            text = stringResource(R.string.hydra_feat_title),
                             style = MaterialTheme.typography.titleLarge,
                             fontWeight = FontWeight.Black,
                         )
@@ -175,12 +177,12 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                             verticalArrangement = Arrangement.spacedBy(6.dp)
                         ) {
                             Text(
-                                text = "未检测到活跃 LKM 内核驱动",
+                                text = stringResource(R.string.hydra_feat_no_lkm_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                             Text(
-                                text = "请先在主页安装并重启激活 HydraSU 内核模块，随后可使用 0 秒内核隐匿、路径隐藏与双模式浏览器控制台；桌面伪装仍可独立配置。",
+                                text = stringResource(R.string.hydra_feat_no_lkm_desc),
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                             )
@@ -322,11 +324,11 @@ private fun HydraKernelStealthCard(
         ) {
             SwitchItem(
                 icon = Icons.Outlined.Memory,
-                title = "隐藏内核名字",
+                title = stringResource(R.string.hydra_feat_uname_title),
                 summary = if (hydraKernelReady) {
-                    "实时内核名: $liveUnameRelease · 开关即刻生效（免重启 / 免 SELinux Fix）"
+                    stringResource(R.string.hydra_feat_uname_summary_ready, liveUnameRelease)
                 } else {
-                    "当前运行的仍是旧版 LKM 驱动 · 请先到主页「安装 → 直接安装」刷入新版并重启"
+                    stringResource(R.string.hydra_feat_uname_summary_legacy)
                 },
                 checked = unameHide,
                 modifier = Modifier.fillMaxWidth(),
@@ -343,10 +345,14 @@ private fun HydraKernelStealthCard(
                         liveUnameRelease = nowRel
                         if (okw) unameHide = it
                         val msg = when {
-                            !okw -> "写入 /data/adb/hydra 失败（root shell 异常）"
-                            kReady && synced -> if (it) "内核名已立即切换: $nowRel" else "内核名已立即恢复: $nowRel"
-                            kReady -> "已写入配置，但内核同步返回失败（请检查管理器授权）"
-                            else -> "配置已保存，但当前运行的仍是旧版 LKM 驱动，请先到主页「安装 → 直接安装」刷入新版 LKM 并重启"
+                            !okw -> stealthCtx.getString(R.string.hydra_feat_cfg_write_err)
+                            kReady && synced -> if (it) {
+                                stealthCtx.getString(R.string.hydra_feat_uname_switched, nowRel)
+                            } else {
+                                stealthCtx.getString(R.string.hydra_feat_uname_restored, nowRel)
+                            }
+                            kReady -> stealthCtx.getString(R.string.hydra_feat_uname_sync_err)
+                            else -> stealthCtx.getString(R.string.hydra_feat_uname_legacy_toast)
                         }
                         Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
                         if (needSelfix) {
@@ -359,11 +365,11 @@ private fun HydraKernelStealthCard(
 
             SwitchItem(
                 icon = Icons.Outlined.Policy,
-                title = "内核路径隐藏",
+                title = stringResource(R.string.hydra_feat_pathhide_title),
                 summary = if (hydraPathhideReady) {
-                    "向非授权普通应用隐藏 /data/adb 与 /data/adb/hydra · 即时动态生效（默认关闭）"
+                    stringResource(R.string.hydra_feat_pathhide_summary_ready)
                 } else {
-                    "需先到主页「安装 → 直接安装」刷入 v2.07+ LKM 驱动并重启后生效"
+                    stringResource(R.string.hydra_feat_pathhide_summary_legacy)
                 },
                 checked = pathHideEnabled,
                 modifier = Modifier.fillMaxWidth(),
@@ -377,10 +383,14 @@ private fun HydraKernelStealthCard(
                         hydraPathhideReady = phReady
                         if (okw) pathHideEnabled = it
                         val msg = when {
-                            !okw -> "写入 /data/adb/hydra 失败（root shell 异常）"
-                            phReady && synced -> if (it) "路径隐藏已立即开启" else "路径隐藏已立即关闭"
-                            phReady -> "已写入配置，但内核路径隐藏同步失败"
-                            else -> "配置已保存，但当前运行的仍是旧版 LKM 驱动，请先到主页「安装 → 直接安装」刷入新版 LKM 并重启"
+                            !okw -> stealthCtx.getString(R.string.hydra_feat_cfg_write_err)
+                            phReady && synced -> if (it) {
+                                stealthCtx.getString(R.string.hydra_feat_pathhide_enabled)
+                            } else {
+                                stealthCtx.getString(R.string.hydra_feat_pathhide_disabled)
+                            }
+                            phReady -> stealthCtx.getString(R.string.hydra_feat_pathhide_sync_err)
+                            else -> stealthCtx.getString(R.string.hydra_feat_uname_legacy_toast)
                         }
                         Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
                         onStealthStateChanged()
@@ -397,7 +407,7 @@ private fun HydraKernelStealthCard(
                 OutlinedTextField(
                     value = unameName,
                     onValueChange = { unameName = it },
-                    label = { Text("自定义内核名（留空 = 自动生成）") },
+                    label = { Text(stringResource(R.string.hydra_feat_uname_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -417,22 +427,22 @@ private fun HydraKernelStealthCard(
                                 hydraKernelReady = kReady
                                 liveUnameRelease = nowRel
                                 val msg = when {
-                                    !okw -> "写入失败（root shell 异常）"
-                                    kReady && unameHide && synced -> "内核名已立即生效: $nowRel"
-                                    kReady && unameHide -> "已保存配置，但内核即时应用失败"
-                                    kReady -> "已保存自定义内核名，开启上方「隐藏内核名字」即可立即生效"
-                                    else -> "已保存配置，但当前运行的是旧版 LKM 驱动，请先到主页「安装」刷入新版 LKM 并重启"
+                                    !okw -> stealthCtx.getString(R.string.hydra_feat_save_fail)
+                                    kReady && unameHide && synced -> stealthCtx.getString(R.string.hydra_feat_uname_applied, nowRel)
+                                    kReady && unameHide -> stealthCtx.getString(R.string.hydra_feat_uname_apply_err)
+                                    kReady -> stealthCtx.getString(R.string.hydra_feat_uname_saved_enable_tip)
+                                    else -> stealthCtx.getString(R.string.hydra_feat_uname_saved_legacy)
                                 }
                                 Toast.makeText(stealthCtx, msg, Toast.LENGTH_LONG).show()
                                 onStealthStateChanged()
                             }
                         }
                     },
-                ) { Text("保存内核名") }
+                ) { Text(stringResource(R.string.hydra_feat_save_uname_btn)) }
 
                 if (!unameLoaded) {
                     Text(
-                        text = "配置读取中…",
+                        text = stringResource(R.string.hydra_feat_loading_cfg),
                         style = MaterialTheme.typography.labelSmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
@@ -496,15 +506,15 @@ private fun HydraSusfsStealthCard(
             ) {
                 Column(modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     Text(
-                        text = "SUSFS 内核隐蔽引擎",
+                        text = stringResource(R.string.hydra_susfs_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                     Text(
                         text = if (status.supported) {
-                            "状态: 已激活 (${status.version.ifBlank { "GKI-LKM" }}) · 启动自动重放配置"
+                            stringResource(R.string.hydra_susfs_status_active, status.version.ifBlank { "GKI-LKM" })
                         } else {
-                            "状态: 未检测到 SUSFS 模块（规则可预先保存，加载后自动下发）"
+                            stringResource(R.string.hydra_susfs_status_inactive)
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -520,20 +530,22 @@ private fun HydraSusfsStealthCard(
                                 status = refreshed
                                 Toast.makeText(
                                     context,
-                                    if (ok) "已向内核重新下发 SUSFS 隐蔽规则" else "当前内核未激活 SUSFS，无法立即下发",
+                                    context.getString(
+                                        if (ok) R.string.hydra_susfs_reapply_ok else R.string.hydra_susfs_reapply_fail
+                                    ),
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 onStealthStateChanged()
                             }
                         }
                     }
-                ) { Text("重应用") }
+                ) { Text(stringResource(R.string.hydra_susfs_reapply_btn)) }
             }
 
             SwitchItem(
                 icon = Icons.Outlined.Layers,
-                title = "非 SU 进程隐藏可疑挂载",
-                summary = "对应 SUSFS HIDE_SUS_MNTS_FOR_NON_SU_PROCS · 对普通应用隐藏模块挂载点",
+                title = stringResource(R.string.hydra_susfs_hide_mounts_title),
+                summary = stringResource(R.string.hydra_susfs_hide_mounts_summary),
                 checked = hideMounts,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -546,7 +558,9 @@ private fun HydraSusfsStealthCard(
                         if (ok) hideMounts = checked
                         Toast.makeText(
                             context,
-                            if (ok) "挂载隐藏已保存" else "更新挂载隐藏失败",
+                            context.getString(
+                                if (ok) R.string.hydra_susfs_hide_mounts_saved else R.string.hydra_susfs_hide_mounts_err
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                         onStealthStateChanged()
@@ -556,8 +570,8 @@ private fun HydraSusfsStealthCard(
 
             SwitchItem(
                 icon = Icons.Outlined.LocalPolice,
-                title = "SUSFS AVC 日志伪装",
-                summary = "配合 SELinux 隐匿，屏蔽非授权环境扫描的 AVC 审计记录",
+                title = stringResource(R.string.hydra_susfs_avc_title),
+                summary = stringResource(R.string.hydra_susfs_avc_summary),
                 checked = avcSpoof,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -570,7 +584,9 @@ private fun HydraSusfsStealthCard(
                         if (ok) avcSpoof = checked
                         Toast.makeText(
                             context,
-                            if (ok) "AVC 日志伪装已保存" else "更新 AVC 日志伪装失败",
+                            context.getString(
+                                if (ok) R.string.hydra_susfs_avc_saved else R.string.hydra_susfs_avc_err
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                         onStealthStateChanged()
@@ -580,8 +596,8 @@ private fun HydraSusfsStealthCard(
 
             SwitchItem(
                 icon = Icons.Outlined.BugReport,
-                title = "SUSFS 内核调试日志",
-                summary = "日常隐蔽建议保持关闭，排查规则生效情况时再开启",
+                title = stringResource(R.string.hydra_susfs_log_title),
+                summary = stringResource(R.string.hydra_susfs_log_summary),
                 checked = susfsLog,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -594,7 +610,9 @@ private fun HydraSusfsStealthCard(
                         if (ok) susfsLog = checked
                         Toast.makeText(
                             context,
-                            if (ok) "SUSFS 日志开关已更新" else "更新 SUSFS 日志开关失败",
+                            context.getString(
+                                if (ok) R.string.hydra_susfs_log_saved else R.string.hydra_susfs_log_err
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                         onStealthStateChanged()
@@ -604,8 +622,8 @@ private fun HydraSusfsStealthCard(
 
             SwitchItem(
                 icon = Icons.Outlined.VerifiedUser,
-                title = "属性与内核一致性联锁",
-                summary = "联动 resetprop 自动修正 ro.boot.* Verified Boot 属性，防止前后端不一致",
+                title = stringResource(R.string.hydra_susfs_sync_props_title),
+                summary = stringResource(R.string.hydra_susfs_sync_props_summary),
                 checked = syncProps,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -618,7 +636,9 @@ private fun HydraSusfsStealthCard(
                         if (ok) syncProps = checked
                         Toast.makeText(
                             context,
-                            if (ok) "属性联锁配置已保存并同步" else "更新属性联锁失败",
+                            context.getString(
+                                if (ok) R.string.hydra_susfs_sync_props_saved else R.string.hydra_susfs_sync_props_err
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                         onStealthStateChanged()
@@ -628,8 +648,8 @@ private fun HydraSusfsStealthCard(
 
             SwitchItem(
                 icon = Icons.Outlined.AutoAwesome,
-                title = "模块隐蔽自动适配",
-                summary = "扫描已启用模块的 zygisk/*.so 与 hydra_stealth.conf，禁用或卸载自动清理（托管: ${status.autoPaths.size} 路径 / ${status.autoMaps.size} Map）",
+                title = stringResource(R.string.hydra_susfs_auto_adapt_title),
+                summary = stringResource(R.string.hydra_susfs_auto_adapt_summary, status.autoPaths.size, status.autoMaps.size),
                 checked = autoAdapt,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -642,7 +662,9 @@ private fun HydraSusfsStealthCard(
                         if (ok) autoAdapt = checked
                         Toast.makeText(
                             context,
-                            if (ok) "模块自动适配已更新" else "更新模块自动适配失败",
+                            context.getString(
+                                if (ok) R.string.hydra_susfs_auto_adapt_saved else R.string.hydra_susfs_auto_adapt_err
+                            ),
                             Toast.LENGTH_SHORT
                         ).show()
                         onStealthStateChanged()
@@ -652,7 +674,7 @@ private fun HydraSusfsStealthCard(
 
             if (status.conflicts.isNotEmpty()) {
                 Text(
-                    text = "模块冲突提示: ${status.conflicts.joinToString("; ")}",
+                    text = stringResource(R.string.hydra_susfs_conflicts_notice, status.conflicts.joinToString("; ")),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.error,
                     modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp)
@@ -674,14 +696,22 @@ private fun HydraSusfsStealthCard(
                                 status = refreshed
                                 Toast.makeText(
                                     context,
-                                    if (ok) "已扫描并更新托管隐蔽规则 (${refreshed.autoPaths.size} 路径 / ${refreshed.autoMaps.size} Map)" else "模块扫描失败",
+                                    if (ok) {
+                                        context.getString(
+                                            R.string.hydra_susfs_scan_ok,
+                                            refreshed.autoPaths.size,
+                                            refreshed.autoMaps.size
+                                        )
+                                    } else {
+                                        context.getString(R.string.hydra_susfs_scan_err)
+                                    },
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 onStealthStateChanged()
                             }
                         }
                     }
-                ) { Text("立即扫描模块") }
+                ) { Text(stringResource(R.string.hydra_susfs_scan_btn)) }
             }
 
             Column(
@@ -693,7 +723,7 @@ private fun HydraSusfsStealthCard(
                 OutlinedTextField(
                     value = cmdlineInput,
                     onValueChange = { cmdlineInput = it },
-                    label = { Text("Bootconfig / Cmdline 伪装参数") },
+                    label = { Text(stringResource(R.string.hydra_susfs_cmdline_label)) },
                     singleLine = false,
                     maxLines = 3,
                     shape = RoundedCornerShape(6.dp),
@@ -713,14 +743,16 @@ private fun HydraSusfsStealthCard(
                                     status = refreshed
                                     Toast.makeText(
                                         context,
-                                        if (ok) "Cmdline 伪装配置已保存并同步" else "Cmdline 配置写入失败",
+                                        context.getString(
+                                            if (ok) R.string.hydra_susfs_cmdline_saved else R.string.hydra_susfs_cmdline_err
+                                        ),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     onStealthStateChanged()
                                 }
                             }
                         }
-                    ) { Text("应用伪装") }
+                    ) { Text(stringResource(R.string.hydra_susfs_cmdline_apply_btn)) }
                     LiquidTonalButton(
                         onClick = {
                             scope.launch(Dispatchers.IO) {
@@ -731,17 +763,19 @@ private fun HydraSusfsStealthCard(
                                     if (generated.isNotEmpty()) cmdlineInput = generated
                                     Toast.makeText(
                                         context,
-                                        if (generated.isNotEmpty()) "已基于本机参数生成并同步绿色启动伪装" else "读取本机 /proc/cmdline 失败",
+                                        context.getString(
+                                            if (generated.isNotEmpty()) R.string.hydra_susfs_cmdline_autogen_ok else R.string.hydra_susfs_cmdline_autogen_err
+                                        ),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     onStealthStateChanged()
                                 }
                             }
                         }
-                    ) { Text("自动生成") }
+                    ) { Text(stringResource(R.string.hydra_susfs_cmdline_autogen_btn)) }
                     LiquidTonalButton(
                         onClick = { cmdlineInput = VERIFIED_BOOT_GREEN_CMDLINE }
-                    ) { Text("预设") }
+                    ) { Text(stringResource(R.string.hydra_susfs_cmdline_preset_btn)) }
                     LiquidTonalButton(
                         onClick = {
                             scope.launch(Dispatchers.IO) {
@@ -752,14 +786,16 @@ private fun HydraSusfsStealthCard(
                                     if (ok) cmdlineInput = ""
                                     Toast.makeText(
                                         context,
-                                        if (ok) "已清除 Cmdline 伪装" else "清除失败",
+                                        context.getString(
+                                            if (ok) R.string.hydra_susfs_cmdline_cleared else R.string.hydra_susfs_clear_err
+                                        ),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     onStealthStateChanged()
                                 }
                             }
                         }
-                    ) { Text("清除") }
+                    ) { Text(stringResource(R.string.hydra_susfs_clear_btn)) }
                 }
 
                 Spacer(Modifier.height(4.dp))
@@ -767,7 +803,7 @@ private fun HydraSusfsStealthCard(
                 OutlinedTextField(
                     value = pathInput,
                     onValueChange = { pathInput = it },
-                    label = { Text("自定义隐藏路径（sus_path，如 /data/adb/modules/xxx）") },
+                    label = { Text(stringResource(R.string.hydra_susfs_path_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -789,18 +825,20 @@ private fun HydraSusfsStealthCard(
                                     if (ok) pathInput = ""
                                     Toast.makeText(
                                         context,
-                                        if (ok) "隐藏路径已加入并同步" else "添加隐藏路径失败",
+                                        context.getString(
+                                            if (ok) R.string.hydra_susfs_path_added else R.string.hydra_susfs_path_add_err
+                                        ),
                                         Toast.LENGTH_SHORT
                                     ).show()
                                     onStealthStateChanged()
                                 }
                             }
                         }
-                    ) { Text("加入路径") }
+                    ) { Text(stringResource(R.string.hydra_susfs_path_add_btn)) }
                     FilterChip(
                         selected = pathLoopMode,
                         onClick = { pathLoopMode = !pathLoopMode },
-                        label = { Text("循环模式 (loop)") }
+                        label = { Text(stringResource(R.string.hydra_susfs_loop_mode)) }
                     )
                 }
 
@@ -828,7 +866,9 @@ private fun HydraSusfsStealthCard(
                                         status = refreshed
                                         Toast.makeText(
                                             context,
-                                            if (ok) "已从持久化列表移除（重启生效）" else "移除失败",
+                                            context.getString(
+                                                if (ok) R.string.hydra_susfs_removed_persist else R.string.hydra_susfs_remove_err
+                                            ),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                         onStealthStateChanged()
@@ -838,7 +878,7 @@ private fun HydraSusfsStealthCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Delete,
-                                contentDescription = "移除路径",
+                                contentDescription = stringResource(R.string.hydra_susfs_remove_path_cd),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -850,7 +890,7 @@ private fun HydraSusfsStealthCard(
                 OutlinedTextField(
                     value = mapInput,
                     onValueChange = { mapInput = it },
-                    label = { Text("自定义隐藏内存映射（sus_map，如 /data/local/tmp/libxxx.so）") },
+                    label = { Text(stringResource(R.string.hydra_susfs_map_label)) },
                     singleLine = true,
                     shape = RoundedCornerShape(6.dp),
                     modifier = Modifier.fillMaxWidth()
@@ -867,14 +907,16 @@ private fun HydraSusfsStealthCard(
                                 if (ok) mapInput = ""
                                 Toast.makeText(
                                     context,
-                                    if (ok) "内存映射隐藏已加入并同步" else "添加内存映射隐藏失败",
+                                    context.getString(
+                                        if (ok) R.string.hydra_susfs_map_added else R.string.hydra_susfs_map_add_err
+                                    ),
                                     Toast.LENGTH_SHORT
                                 ).show()
                                 onStealthStateChanged()
                             }
                         }
                     }
-                ) { Text("加入 Map 隐藏") }
+                ) { Text(stringResource(R.string.hydra_susfs_map_add_btn)) }
 
                 status.maps.forEach { entry ->
                     Row(
@@ -899,7 +941,9 @@ private fun HydraSusfsStealthCard(
                                         status = refreshed
                                         Toast.makeText(
                                             context,
-                                            if (ok) "已从持久化列表移除（重启生效）" else "移除失败",
+                                            context.getString(
+                                                if (ok) R.string.hydra_susfs_removed_persist else R.string.hydra_susfs_remove_err
+                                            ),
                                             Toast.LENGTH_SHORT
                                         ).show()
                                         onStealthStateChanged()
@@ -909,7 +953,7 @@ private fun HydraSusfsStealthCard(
                         ) {
                             Icon(
                                 imageVector = Icons.Outlined.Delete,
-                                contentDescription = "移除 Map",
+                                contentDescription = stringResource(R.string.hydra_susfs_remove_map_cd),
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -956,14 +1000,14 @@ private fun HydraConsoleModeCard(
         ) {
             SwitchItem(
                 icon = Icons.Outlined.Language,
-                title = "寄生工作台 (PWA 控制台)",
-                summary = "浏览器访问 http://127.0.0.1:38214 · 关闭将停止本地服务",
+                title = stringResource(R.string.hydra_console_parasite_title),
+                summary = stringResource(R.string.hydra_console_parasite_summary),
                 checked = parasiteEnabled,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 if (it && ultPrefs.getBoolean("enabled", false)) {
-                    Toast.makeText(parasiteCtx, "「极致隐藏」开启中，二者不可同时使用；请先关闭极致隐藏", Toast.LENGTH_LONG).show()
+                    Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_ult_conflict), Toast.LENGTH_LONG).show()
                     return@SwitchItem
                 }
                 parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE).edit().putBoolean("enabled", it).apply()
@@ -976,18 +1020,18 @@ private fun HydraConsoleModeCard(
                     } else {
                         parasiteCtx.startService(si)
                     }
-                    Toast.makeText(parasiteCtx, "寄生工作台已启动", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_started), Toast.LENGTH_SHORT).show()
                 } else {
                     parasiteCtx.stopService(Intent(parasiteCtx, ParasiteService::class.java))
-                    Toast.makeText(parasiteCtx, "寄生工作台已停止", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_stopped), Toast.LENGTH_SHORT).show()
                 }
                 onStealthStateChanged()
             }
 
             SwitchItem(
                 icon = Icons.Outlined.Security,
-                title = "极致隐藏 · 无管理器模式",
-                summary = "向导式停用寄生并刷入双模块 · 删除管理器后浏览器管理 root",
+                title = stringResource(R.string.hydra_console_ult_title),
+                summary = stringResource(R.string.hydra_console_ult_summary),
                 checked = ultOn,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
@@ -998,7 +1042,7 @@ private fun HydraConsoleModeCard(
                     ultPrefs.edit().putBoolean("enabled", false).apply()
                     ultOn = false
                     scope.launch(Dispatchers.IO) { writeHydraUltMode(false) }
-                    Toast.makeText(parasiteCtx, "极致隐藏已关闭（已刷入的模块可在模块页手动卸载）", Toast.LENGTH_LONG).show()
+                    Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_ult_disabled), Toast.LENGTH_LONG).show()
                     onStealthStateChanged()
                 }
             }
@@ -1012,7 +1056,7 @@ private fun HydraConsoleModeCard(
                 OutlinedTextField(
                     value = hydraToken,
                     onValueChange = { },
-                    label = { Text("寄生控制台访问密钥") },
+                    label = { Text(stringResource(R.string.hydra_console_token_label)) },
                     singleLine = true,
                     readOnly = true,
                     shape = RoundedCornerShape(6.dp),
@@ -1027,19 +1071,19 @@ private fun HydraConsoleModeCard(
                             val full = "http://127.0.0.1:38214/" + hydraToken + "/"
                             val cb = parasiteCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                             cb.setPrimaryClip(ClipData.newPlainText("hydra_url", full))
-                            Toast.makeText(parasiteCtx, "完整地址已复制，粘贴到浏览器打开", Toast.LENGTH_LONG).show()
+                            Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_url_copied), Toast.LENGTH_LONG).show()
                         },
-                    ) { Text("复制完整地址") }
+                    ) { Text(stringResource(R.string.hydra_console_copy_btn)) }
                     LiquidTonalButton(
                         onClick = {
                             try {
                                 val full = "http://127.0.0.1:38214/" + hydraToken + "/"
                                 parasiteCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(full)))
                             } catch (_: Exception) {
-                                Toast.makeText(parasiteCtx, "没有可用浏览器", Toast.LENGTH_SHORT).show()
+                                Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_no_browser), Toast.LENGTH_SHORT).show()
                             }
                         },
-                    ) { Text("在浏览器打开控制台") }
+                    ) { Text(stringResource(R.string.hydra_console_open_btn)) }
                 }
             }
         }
@@ -1062,7 +1106,8 @@ private fun HydraAppearanceCard(
         iconHidden = stealthPrefs.getBoolean("noicon", false)
     }
 
-    val disguiseLabel = HYDRA_DISGUISE_OPTIONS.firstOrNull { it.mode == disguiseMode }?.label ?: "HydraSU 原版"
+    val disguiseLabel = HYDRA_DISGUISE_OPTIONS.firstOrNull { it.mode == disguiseMode }?.label
+        ?: stringResource(R.string.hydra_disguise_default)
 
     LiquidGlassCard(
         modifier = Modifier.fillMaxWidth(),
@@ -1086,27 +1131,33 @@ private fun HydraAppearanceCard(
                 },
                 headlineContent = {
                     Text(
-                        text = "隐匿伪装 · 多套系统外观",
+                        text = stringResource(R.string.hydra_disguise_card_title),
                         style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.SemiBold,
                     )
                 },
                 supportingContent = {
-                    Text("当前: $disguiseLabel · 点击切换系统更新/系统服务/设备维护等外观")
+                    Text(stringResource(R.string.hydra_disguise_card_summary, disguiseLabel))
                 },
             )
 
             SwitchItem(
                 icon = Icons.Outlined.VisibilityOff,
-                title = "隐藏桌面图标",
-                summary = "桌面无入口 · 通过浏览器寄生控制台管理",
+                title = stringResource(R.string.hydra_disguise_noicon_title),
+                summary = stringResource(R.string.hydra_disguise_noicon_summary),
                 checked = iconHidden,
                 modifier = Modifier.fillMaxWidth(),
                 colors = ListItemDefaults.colors(containerColor = Color.Transparent)
             ) {
                 iconHidden = it
                 applyLauncherAppearance(stealthCtx, disguiseMode, it)
-                Toast.makeText(stealthCtx, if (it) "桌面图标已隐藏" else "桌面图标已恢复", Toast.LENGTH_SHORT).show()
+                Toast.makeText(
+                    stealthCtx,
+                    stealthCtx.getString(
+                        if (it) R.string.hydra_disguise_icon_hidden else R.string.hydra_disguise_icon_restored
+                    ),
+                    Toast.LENGTH_SHORT
+                ).show()
                 onStealthStateChanged()
             }
         }
