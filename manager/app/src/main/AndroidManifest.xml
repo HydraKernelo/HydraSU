@@ -45,12 +45,12 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- 桌面入口 B：隐匿伪装（系统更新 · 齿轮图标） -->
+        <!-- 桌面入口 B：隐匿伪装（系统更新 · 线性更新图标） -->
         <activity-alias
             android:name=".ui.LauncherStealth"
             android:targetActivity=".ui.MainActivity"
             android:label="系统更新"
-            android:icon="@mipmap/ic_gear"
+            android:icon="@mipmap/ic_disguise_update"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -59,12 +59,12 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- 桌面入口 C：隐匿伪装（系统服务 · 齿轮图标） -->
+        <!-- 桌面入口 C：隐匿伪装（系统服务 · 线性齿轮图标） -->
         <activity-alias
             android:name=".ui.LauncherService"
             android:targetActivity=".ui.MainActivity"
             android:label="系统服务"
-            android:icon="@mipmap/ic_gear"
+            android:icon="@mipmap/ic_disguise_service"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
@@ -73,12 +73,12 @@
             </intent-filter>
         </activity-alias>
 
-        <!-- 桌面入口 D：隐匿伪装（设备维护 · 齿轮图标） -->
+        <!-- 桌面入口 D：隐匿伪装（设备维护 · 线性盾牌图标） -->
         <activity-alias
             android:name=".ui.LauncherMaintenance"
             android:targetActivity=".ui.MainActivity"
             android:label="设备维护"
-            android:icon="@mipmap/ic_gear"
+            android:icon="@mipmap/ic_disguise_maintenance"
             android:enabled="false"
             android:exported="true">
             <intent-filter>
