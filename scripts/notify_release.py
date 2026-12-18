@@ -236,11 +236,8 @@ def build_tg_keyboard(website_url: str, release_url: str) -> dict[str, Any]:
     return {
         "inline_keyboard": [
             [
-                {"text": "Website", "url": website_url},
-                {"text": "GitHub Release", "url": release_url},
-            ],
-            [
-                {"text": "Star on GitHub", "url": GITHUB_REPO_URL},
+                {"text": "官网", "url": website_url},
+                {"text": "下载", "url": release_url},
             ],
         ]
     }
@@ -254,35 +251,16 @@ def _render_tg_html(
     website_url: str,
     oversize_apk: bool = False,
 ) -> str:
-    lines: list[str] = [
-        f"<b>HydraSU v{html.escape(version)}</b>",
-        "Android GKI 2.0 Root Manager",
-        "",
-    ]
-    if apk is not None:
-        lines.extend([
-            f"<b>File:</b> <code>{html.escape(apk.name)}</code>",
-            f"<b>Size:</b> {html.escape(apk.size_mb)} ({apk.size_bytes} bytes)",
-            f"<b>SHA-256:</b> <code>{html.escape(apk.sha256)}</code>",
-        ])
-        if oversize_apk:
-            lines.append("<i>APK exceeds 49 MiB Bot upload limit; download via GitHub Release.</i>")
-    else:
-        lines.append("<i>No APK attached to this announcement.</i>")
-
+    lines: list[str] = [f"<b>HydraSU v{html.escape(version)} 更新</b>"]
     if notes_raw:
-        lines.extend([
-            "",
-            "<b>Highlights</b>",
-            html.escape(notes_raw),
-        ])
-
+        lines.extend(["", "<b>更新内容</b>", html.escape(notes_raw)])
+    if apk is not None and oversize_apk:
+        lines.append("\n<i>安装包超过 49 MiB，请通过下方下载链接获取</i>")
     lines.extend([
         "",
         (
-            f'<a href="{html.escape(website_url, quote=True)}">Website</a> | '
-            f'<a href="{html.escape(release_url, quote=True)}">Release</a> | '
-            f'<a href="{html.escape(GITHUB_REPO_URL, quote=True)}">GitHub</a>'
+            f'官网：<a href="{html.escape(website_url, quote=True)}">{html.escape(website_url)}</a>\n'
+            f'下载：<a href="{html.escape(release_url, quote=True)}">{html.escape(release_url)}</a>'
         ),
     ])
     return "\n".join(lines)
@@ -330,20 +308,13 @@ def build_qq_text(
     release_url: str,
     website_url: str,
 ) -> str:
-    lines: list[str] = [f"[HydraSU Release] v{version}"]
-    if apk is not None:
-        lines.extend([
-            f"File: {apk.name}",
-            f"Size: {apk.size_mb} ({apk.size_bytes} bytes)",
-            f"SHA-256: {apk.sha256}",
-        ])
+    lines: list[str] = [f"HydraSU v{version} 更新"]
     if notes.strip():
-        lines.extend(["", "Release Notes:", notes.strip()])
+        lines.extend(["", "更新内容：", notes.strip()])
     lines.extend([
         "",
-        f"Website: {website_url}",
-        f"GitHub Release: {release_url}",
-        f"Star Repo: {GITHUB_REPO_URL}",
+        f"官网：{website_url}",
+        f"下载：{release_url}",
     ])
     return "\n".join(lines)
 
