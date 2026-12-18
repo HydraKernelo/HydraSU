@@ -171,15 +171,41 @@ def build_opener(url: str, proxy_url: str | None = None) -> urllib.request.Opene
     return urllib.request.build_opener()
 
 
-def post_request(
+def get_env_alias(*names: str) -> str:
+    for name in names:
+        val = os.environ.get(name, "").strip()
+        if val:
+            return val
+    return ""
+
+
+def resolve_onebot_config() -> tuple[str, str, str]:
+    http_url = get_env_alias("NAPCAT_HTTP_URL", "ONEBOT_HTTP_URL", "SNOWLUMA_HTTP_URL").rstrip("/")
+    raw_groups = get_env_alias("NAPCAT_GROUP_IDS", "ONEBOT_GROUP_IDS", "SNOWLUMA_GROUP_IDS")
+    access_token = get_env_alias("NAPCAT_ACCESS_TOKEN", "ONEBOT_ACCESS_TOKEN", "SNOWLUMA_ACCESS_TOKEN")
+    return http_url, raw_groups, access_token
+
+
+def _collect_secrets() -> list[str]:
+    candidates = [
+        os.environ.get("TG_BOT_TOKEN", "").strip(),
+        os.environ.get("NAPCAT_ACCESS_TOKEN", "").strip(),
+        os.environ.get("ONEBOT_ACCESS_TOKEN", "").strip(),
+        os.environ.get("SNOWLUMA_ACCESS_TOKEN", "").strip(),
+    ]
+    return [s for s in dict.fromkeys(candidates) if s]
+
+
+def http_json_request(
     url: str,
-    data: bytes,
+    data: bytes | None,
     headers: dict[str, str],
     proxy_url: str | None,
     timeout: int,
     secrets: list[str],
+    method: str = "POST",
 ) -> dict[str, Any]:
-    req = urllib.request.Request(url, data=data, headers=headers, method="POST")
+    req = urllib.request.Request(url, data=data, headers=headers, method=method)
     opener = build_opener(url, proxy_url)
     try:
         with opener.open(req, timeout=timeout) as resp:
@@ -433,7 +459,7 @@ def send_telegram(
         headers = {"Content-Type": "application/json"}
         timeout = 30
 
-    resp = post_request(endpoint, body, headers, proxy_url, timeout, secrets)
+    resp = http_json_request(endpoint, body, headers, proxy_url, timeout, secrets, method="POST")
     if resp.get("ok") is not True:
         desc = redact_secrets(str(resp.get("description", resp)), secrets)
         raise RuntimeError(f"Telegram API rejected request: {desc}")
@@ -457,7 +483,72 @@ def _assert_onebot_ok(resp: dict[str, Any], action: str, secrets: list[str]) -> 
     if retcode == 0 or (retcode is None and status == "ok"):
         return
     msg = redact_secrets(str(resp.get("message") or resp.get("wording") or resp), secrets)
-    raise RuntimeError(f"NapCatQQ {action} failed (retcode={retcode}): {msg}")
+    raise RuntimeError(f"OneBot {action} failed (retcode={retcode}): {msg}")
+
+
+def _build_onebot_headers(access_token: str) -> dict[str, str]:
+    headers: dict[str, str] = {"Content-Type": "application/json"}
+    if access_token:
+        headers["Authorization"] = f"Bearer {access_token}"
+    return headers
+
+
+def check_connectivity(targets: str, api_base: str, strict: bool, secrets: list[str]) -> int:
+    exit_code = 0
+    if targets in {"all", "tg"}:
+        token = os.environ.get("TG_BOT_TOKEN", "").strip()
+        proxy_url = os.environ.get("TG_PROXY", "").strip() or None
+        if not token:
+            msg = "Telegram skipped: TG_BOT_TOKEN not configured."
+            if strict:
+                print(msg, file=sys.stderr)
+                exit_code = 1
+            else:
+                print(msg)
+        else:
+            try:
+                base = api_base.rstrip("/")
+                resp = http_json_request(f"{base}/bot{token}/getMe", None, {}, proxy_url, 20, secrets, method="GET")
+                if resp.get("ok") is not True:
+                    raise RuntimeError(f"Telegram getMe rejected: {redact_secrets(str(resp), secrets)}")
+                res = resp.get("result") or {}
+                print(f"Telegram Bot OK: @{res.get('username', 'unknown')} ({res.get('first_name', '')})")
+            except Exception as exc:
+                print(redact_secrets(f"Telegram check error: {exc}", secrets), file=sys.stderr)
+                exit_code = 1
+
+    if targets in {"all", "qq"}:
+        http_url, raw_groups, access_token = resolve_onebot_config()
+        if not http_url or not raw_groups:
+            msg = "OneBot/QQ skipped: HTTP URL or GROUP_IDS not configured."
+            if strict:
+                print(msg, file=sys.stderr)
+                exit_code = 1
+            else:
+                print(msg)
+        else:
+            try:
+                headers = _build_onebot_headers(access_token)
+                login_resp = http_json_request(f"{http_url}/get_login_info", b"{}", headers, None, 15, secrets, method="POST")
+                _assert_onebot_ok(login_resp, "get_login_info", secrets)
+                ldata = login_resp.get("data") or {}
+                print(f"OneBot/QQ Login OK: {ldata.get('nickname', 'unknown')} (UIN {ldata.get('user_id', 'unknown')})")
+
+                group_resp = http_json_request(f"{http_url}/get_group_list", b"{}", headers, None, 15, secrets, method="POST")
+                _assert_onebot_ok(group_resp, "get_group_list", secrets)
+                glist = group_resp.get("data") or []
+                by_id = {str(g.get("group_id")): g for g in glist if isinstance(g, dict)}
+                for gid in parse_group_ids(raw_groups):
+                    info = by_id.get(str(gid))
+                    if info is not None:
+                        print(f"  Group {gid}: OK ({info.get('group_name', '')}, members={info.get('member_count', '?')})")
+                    else:
+                        print(f"  Group {gid}: NOT FOUND in joined groups")
+            except Exception as exc:
+                print(redact_secrets(f"OneBot/QQ check error: {exc}", secrets), file=sys.stderr)
+                exit_code = 1
+
+    return exit_code
 
 
 def send_napcat_qq(
@@ -472,9 +563,7 @@ def send_napcat_qq(
     strict: bool,
     secrets: list[str],
 ) -> bool:
-    http_url = os.environ.get("NAPCAT_HTTP_URL", "").strip().rstrip("/")
-    raw_groups = os.environ.get("NAPCAT_GROUP_IDS", "").strip()
-    access_token = os.environ.get("NAPCAT_ACCESS_TOKEN", "").strip()
+    http_url, raw_groups, access_token = resolve_onebot_config()
 
     if not http_url or not raw_groups:
         msg = "NapCatQQ skipped: NAPCAT_HTTP_URL or NAPCAT_GROUP_IDS not configured."
@@ -491,11 +580,9 @@ def send_napcat_qq(
         print(msg)
         return False
 
-    headers: dict[str, str] = {"Content-Type": "application/json"}
-    if access_token:
-        headers["Authorization"] = f"Bearer {access_token}"
-
+    headers = _build_onebot_headers(access_token)
     qq_text = build_qq_text(version, apk, notes, release_url, website_url)
+    message_segments = [{"type": "text", "data": {"text": qq_text}}]
     should_upload = upload_file and bool(qq_file_url or apk is not None)
 
     with tempfile.TemporaryDirectory(prefix="hydrasu_qq_") as tmp_dir:
@@ -518,33 +605,35 @@ def send_napcat_qq(
                     upload_name = apk.name
 
         for gid in group_ids:
-            msg_body = json.dumps({"group_id": gid, "message": qq_text}, ensure_ascii=False).encode("utf-8")
-            msg_resp = post_request(
+            msg_body = json.dumps({"group_id": gid, "message": message_segments}, ensure_ascii=False).encode("utf-8")
+            msg_resp = http_json_request(
                 f"{http_url}/send_group_msg",
                 msg_body,
                 headers,
                 None,
                 30,
                 secrets,
+                method="POST",
             )
             _assert_onebot_ok(msg_resp, f"send_group_msg({gid})", secrets)
-            print(f"NapCatQQ message delivered to group {gid}.")
+            print(f"OneBot/QQ message delivered to group {gid}.")
 
             if should_upload and upload_spec and upload_name:
                 up_body = json.dumps(
                     {"group_id": gid, "file": upload_spec, "name": upload_name},
                     ensure_ascii=False,
                 ).encode("utf-8")
-                up_resp = post_request(
+                up_resp = http_json_request(
                     f"{http_url}/upload_group_file",
                     up_body,
                     headers,
                     None,
                     180,
                     secrets,
+                    method="POST",
                 )
                 _assert_onebot_ok(up_resp, f"upload_group_file({gid})", secrets)
-                print(f"NapCatQQ file '{upload_name}' uploaded to group {gid}.")
+                print(f"OneBot/QQ file '{upload_name}' uploaded to group {gid}.")
 
     return True
 
@@ -590,6 +679,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Fail with non-zero exit code if a selected target has missing credentials.",
     )
     parser.add_argument(
+        "--check",
+        action="store_true",
+        help="Verify Telegram Bot and OneBot/SnowLuma/NapCatQQ HTTP connectivity without posting messages.",
+    )
+    parser.add_argument(
         "--dry-run",
         action="store_true",
         help="Render Telegram HTML, inline keyboard JSON, and QQ text without sending requests.",
@@ -615,10 +709,10 @@ def main(argv: list[str] | None = None) -> int:
     zip_for_qq = args.zip_for_qq or is_truthy(os.environ.get("NAPCAT_ZIP_FOR_QQ"))
     tg_api_base = (args.tg_api_base or os.environ.get("TG_API_BASE") or "https://api.telegram.org").strip()
 
-    secrets = [
-        os.environ.get("TG_BOT_TOKEN", "").strip(),
-        os.environ.get("NAPCAT_ACCESS_TOKEN", "").strip(),
-    ]
+    secrets = _collect_secrets()
+
+    if args.check:
+        return check_connectivity(args.targets, tg_api_base, args.strict, secrets)
 
     if args.dry_run:
         oversize_apk = apk is not None and apk.size_bytes > MAX_TG_DOC_BYTES
