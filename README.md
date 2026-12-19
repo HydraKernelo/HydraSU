@@ -4,7 +4,7 @@
 
 [官方网站](https://hydrasu.bot.cd/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
 
-> 当前主线开发版本：`v2.12`（`versionCode: 40212`，分支 `dev`）· 稳定 Release 基准：`v2.08`（`40208`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
+> 当前主线开发版本：`v2.13`（`versionCode: 40213`，分支 `dev`）· 稳定 Release 基准：`v2.08`（`40208`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
 
 [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [模块适配指南](community/hydra-module-guide.md) · [发布通知接入](docs/NOTIFY_SETUP.md)
 
@@ -126,7 +126,7 @@ git checkout dev
 2. **`v2.10`（已完成）**：在 `ksud susfs` 与 `Hydra` 页接入完整 SUSFS 隐蔽控制（挂载隐藏、AVC 伪装、Cmdline 伪装、路径/Map 规则持久化与开机重放），APK 产物命名统一切换为 `HydraSU_*`。
 3. **`v2.11`（已完成）**：落地 SUSFS + `resetprop` 一致性联锁、模块自动适配与 WebUI 垫片（控制台 `v3.4`）、社区规则订阅与脱敏诊断导出、仓库镜像加速，以及 **`KPM (Beta)`** 支持。
 4. **`v2.12`（已完成）**：全量中英文双语国际化、模块刷前安全预检与内置 3 套隔离预设模板、`scripts/regression_check.py` 自动化回归套件、官方静态社区规则/设备矩阵源，以及 Telegram / NapCatQQ 发版通知流水线。
-5. **`v2.13`（开发中）**：**A/B 双槽原厂备份与自动救砖护盾**——修补镜像时自动备份 A/B 双槽纯净原厂 `boot` / `init_boot`（内置防脏镜像覆盖校验并同步导出 PC Fastboot 一键救砖脚本）；卡第一屏末段或第二屏开机动画时 8 秒内连按 6 次音量下自动校验回刷原厂镜像并禁用全部模块重启（3 次保持为常规安全模式）；支持可选开启连续 3 次启动失败无按键自动救砖与 A/B 槽位兜底回切。
+5. **`v2.13`（已完成）**：**A/B 双槽原厂备份与自动救砖护盾（Hydra Rescue Shield）**——修补镜像时自动备份 A/B 双槽纯净原厂 `boot` / `init_boot`（内置防脏镜像覆盖校验并同步导出 PC Fastboot 一键救砖脚本）；卡第一屏末段或第二屏开机动画时 8 秒内连按 6 次音量下自动校验回刷原厂镜像并禁用全部模块重启（3–5 次保持为常规安全模式）；支持可选开启连续 3 次启动失败无按键自动救砖与 A/B 槽位兜底回切；同步修复「设置」页回退栈卡住与异步读取稳定性，补全 65 条简体中文词条并接入 Telegram 群/频道双端发版通知。
 
 ---
 

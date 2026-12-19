@@ -2,6 +2,18 @@
 
 All notable changes to HydraSU are documented in this file.
 
+## v2.13 (versionCode: 40213) — 2026-12-19
+
+### Added & Changed
+- **Hydra Rescue Shield (Kernel Feature `10006` + `ksud rescue`)**:
+  - Added `KSU_FEATURE_HYDRA_RESCUE = 10006` with an 8-second sliding-window hardware key-combo state machine (default `6x Volume Down` within 8s, optional `4x alternating VolUp/VolDown`; `3–5x` Volume Down remains Safe Mode).
+  - Kept `input_event` kprobe active through second-screen `bootanim` by moving `ksu_stop_input_hook_runtime()` from `on_post_fs_data()` to `on_boot_completed()`, and removed early hook stops from `ksu_handle_input_handle_event()` and `ksu_is_safe_mode()`.
+  - Added `ksud rescue` (`backup-slots`, `export`, `status`, `config`, `restore`, `watch`) with clean-stock detection, golden-stock overwrite guard, `ANDROID!` + SHA-256 + `BLKGETSIZE64` atomic rollback verification, module auto-disable, A/B slot fallback via `bootctl`, PC Fastboot rescue script export (`.bat` + `.sh` + `manifest.json`), and optional consecutive boot-failure keyless auto-rescue (default OFF).
+  - Added `HydraRescueShieldCard` in `HydraFeatureScreen`, rescue banner in `Install.kt`, and post-patch backup/Fastboot summary card in `Flash.kt` (including non-root `SelectFile` local original image archiving).
+- **Settings Stability & Backstack Fix**: Fixed `SettingScreen` tab-return trap by disabling stale nested-state restoration on the Settings tab and using tab-switching navigation flags on the Hydra entry card; moved `rootAvailable()`, `getSelinuxEnforce()`, and `getFeatureStatus()` calls onto `Dispatchers.IO` with `runCatching` guards and wrapped `Natives.*` reads; switched `getFeatureStatus()`/`readFeatureValue()` to `withNewRootShell` to prevent shell leaks.
+- **100% Simplified Chinese Localization**: Translated all 65 remaining untranslated English strings in `values-zh-rCN/strings.xml`, added `hydra_settings_entry_*` keys, and updated `issue_report_github_link` (`HydraKernelo/HydraSU/issues`) and `issue_report_telegram_link` (`https://t.me/hydrasuchat`).
+- **Official Release Signing & Multi-Chat Broadcast**: Re-signed release APKs with the official `xxksu.keystore` (`v1+v2`, v3 disabled, `size: 0x307`); upgraded `scripts/notify_release.py` to support comma-separated Telegram targets (`@hydrasuchat`, `@hydrasuzzz`) with `file_id` reuse and Windows Schannel TLS fallback.
+
 ## v2.12 (versionCode: 40212) — 2026-12-18
 
 ### Added & Changed
