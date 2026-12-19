@@ -609,6 +609,54 @@ def send_napcat_qq(
     return True
 
 
+def send_qq_group_notice(content: str, strict: bool, secrets: list[str]) -> bool:
+    http_url, raw_groups, access_token = resolve_onebot_config()
+    if not http_url or not raw_groups:
+        msg = "OneBot/QQ notice skipped: HTTP URL or GROUP_IDS not configured."
+        if strict:
+            raise RuntimeError(msg)
+        print(msg)
+        return False
+
+    group_ids = parse_group_ids(raw_groups)
+    if not group_ids:
+        msg = "OneBot/QQ notice skipped: GROUP_IDS contains no valid group IDs."
+        if strict:
+            raise RuntimeError(msg)
+        print(msg)
+        return False
+
+    if not content.strip():
+        raise RuntimeError("QQ group notice content cannot be empty.")
+
+    headers = _build_onebot_headers(access_token)
+    for gid in group_ids:
+        payload = json.dumps({"group_id": gid, "content": content.strip()}, ensure_ascii=False).encode("utf-8")
+        last_err: Exception | None = None
+        delivered = False
+        for action in ("_send_group_notice", "send_group_notice"):
+            try:
+                resp = http_json_request(f"{http_url}/{action}", payload, headers, None, 30, secrets, method="POST")
+                _assert_onebot_ok(resp, f"{action}({gid})", secrets)
+                print(f"OneBot/QQ group notice published to group {gid} via /{action}.")
+                delivered = True
+                break
+            except Exception as exc:
+                last_err = exc
+                err_s = str(exc)
+                if action == "_send_group_notice" and (
+                    "HTTP 404" in err_s
+                    or "retcode=1404" in err_s
+                    or "not found" in err_s.lower()
+                    or "unsupported" in err_s.lower()
+                ):
+                    continue
+                raise
+        if not delivered and last_err is not None:
+            raise last_err
+    return True
+
+
 def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(
         description="Send HydraSU release notifications to Telegram Channel and NapCatQQ groups."
@@ -650,6 +698,11 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         help="Fail with non-zero exit code if a selected target has missing credentials.",
     )
     parser.add_argument(
+        "--qq-notice",
+        action="store_true",
+        help="Publish --notes / --notes-file as a QQ group announcement via /_send_group_notice (with /send_group_notice fallback).",
+    )
+    parser.add_argument(
         "--check",
         action="store_true",
         help="Verify Telegram Bot and OneBot/SnowLuma/NapCatQQ HTTP connectivity without posting messages.",
@@ -684,6 +737,18 @@ def main(argv: list[str] | None = None) -> int:
 
     if args.check:
         return check_connectivity(args.targets, tg_api_base, args.strict, secrets)
+
+    if args.qq_notice:
+        if args.dry_run:
+            print("=== HydraSU QQ Group Notice Dry Run ===")
+            print(notes)
+            return 0
+        try:
+            send_qq_group_notice(notes, args.strict, secrets)
+            return 0
+        except Exception as exc:
+            print(redact_secrets(f"OneBot/QQ notice error: {exc}", secrets), file=sys.stderr)
+            return 1
 
     if args.dry_run:
         oversize_apk = apk is not None and apk.size_bytes > MAX_TG_DOC_BYTES
