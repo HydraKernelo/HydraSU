@@ -172,7 +172,7 @@ mod android {
         Ok(())
     }
 
-    pub(super) fn flash_partition(partition: &str, data: &[u8]) -> Result<()> {
+    pub fn flash_partition(partition: &str, data: &[u8]) -> Result<()> {
         let mut blk = std::fs::OpenOptions::new()
             .write(true)
             .truncate(false)
@@ -215,6 +215,22 @@ mod android {
         }
 
         "boot".to_string()
+    }
+
+    pub fn is_image_patched(path: &Path) -> bool {
+        let Ok(data) = super::map_file(path) else {
+            return false;
+        };
+        let Ok(boot_image) = android_bootimg::parser::BootImage::parse(&data) else {
+            return false;
+        };
+        let Some(ramdisk_image) = boot_image.get_blocks().get_ramdisk() else {
+            return false;
+        };
+        let Ok((cpio, _)) = super::extract_ramdisk(ramdisk_image) else {
+            return false;
+        };
+        cpio.exists("kernelsu.ko") || cpio.exists("ksuinit") || cpio.exists(BACKUP_FILENAME)
     }
 
     pub fn get_slot_suffix(ota: bool) -> String {
@@ -878,6 +894,9 @@ pub fn patch(args: BootPatchArgs) -> Result<()> {
 
         #[cfg(target_os = "android")]
         if flash {
+            if let Err(e) = crate::rescue::backup_slots(true, false) {
+                log::warn!("Hydra Rescue pre-flash backup skipped: {e:#}");
+            }
             println!("- Flashing new boot image");
             let bootdevice = boot_image_file.display().to_string();
             flash_partition(&bootdevice, &new_boot_bytes)?;

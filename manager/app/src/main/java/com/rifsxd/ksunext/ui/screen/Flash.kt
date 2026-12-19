@@ -17,6 +17,10 @@ import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.outlined.HealthAndSafety
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.Alignment
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -381,6 +385,75 @@ fun FlashScreen(
         ) {
             LaunchedEffect(text) {
                 scrollState.animateScrollTo(scrollState.maxValue)
+            }
+            if (flashIt is FlashIt.FlashBoot && flashing == FlashingStatus.SUCCESS) {
+                val backupLine = remember(logContent.length, flashing) {
+                    logContent.toString()
+                        .lineSequence()
+                        .firstOrNull {
+                            it.contains("[Hydra Rescue] Archived original image") ||
+                                it.contains("[Hydra Rescue] Exported PC rescue bundle")
+                        }
+                        ?.substringAfter(": ")
+                        ?.trim()
+                }
+                val fastbootCmdLine = remember(logContent.length, flashing) {
+                    logContent.toString()
+                        .lineSequence()
+                        .firstOrNull { it.contains("[Hydra Rescue] Fastboot command:") }
+                        ?.substringAfter("Fastboot command: ")
+                        ?.trim()
+                }
+                Surface(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 8.dp),
+                    shape = RoundedCornerShape(10.dp),
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+                ) {
+                    Column(
+                        modifier = Modifier.padding(12.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Outlined.HealthAndSafety,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.hydra_rescue_flash_card_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                        }
+                        if (!backupLine.isNullOrBlank()) {
+                            Text(
+                                text = stringResource(R.string.hydra_rescue_flash_card_path, backupLine),
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        if (!fastbootCmdLine.isNullOrBlank()) {
+                            Text(
+                                text = fastbootCmdLine,
+                                style = MaterialTheme.typography.labelSmall,
+                                fontFamily = FontFamily.Monospace,
+                                color = MaterialTheme.colorScheme.onSurface,
+                            )
+                        }
+                        Text(
+                            text = stringResource(R.string.hydra_rescue_flash_card_hint),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
             }
             Text(
                 modifier = Modifier.padding(8.dp),

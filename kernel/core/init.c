@@ -401,6 +401,24 @@ static const struct ksu_feature_handler hydra_pathhide_handler = {
 	.set_handler = hydra_pathhide_set_handler,
 };
 
+static int hydra_rescue_get_handler(u64 *value)
+{
+	*value = ksu_get_hydra_rescue_state();
+	return 0;
+}
+
+static int hydra_rescue_set_handler(u64 value)
+{
+	return ksu_set_hydra_rescue_mode(value);
+}
+
+static const struct ksu_feature_handler hydra_rescue_handler = {
+	.feature_id = KSU_FEATURE_HYDRA_RESCUE,
+	.name = "hydra_rescue",
+	.get_handler = hydra_rescue_get_handler,
+	.set_handler = hydra_rescue_set_handler,
+};
+
 static void ksu_uname_work_fn(struct work_struct *ws)
 {
 	static char ph_flag[8];
@@ -492,6 +510,7 @@ int __init kernelsu_init(void)
 	ksu_feature_init();
 	ksu_register_feature_handler(&hydra_uname_handler);
 	ksu_register_feature_handler(&hydra_pathhide_handler);
+	ksu_register_feature_handler(&hydra_rescue_handler);
 	ksu_sulog_init();
 	ksu_adb_root_init();
 	ksu_lsm_hook_init();
@@ -593,6 +612,7 @@ void __exit kernelsu_exit(void)
 	ksu_lsm_hook_exit();
 	ksu_adb_root_exit();
 	ksu_sulog_exit();
+	ksu_unregister_feature_handler(KSU_FEATURE_HYDRA_RESCUE);
 	ksu_unregister_feature_handler(KSU_FEATURE_HYDRA_PATHHIDE);
 	ksu_unregister_feature_handler(KSU_FEATURE_HYDRA_UNAME);
 	ksu_feature_exit();

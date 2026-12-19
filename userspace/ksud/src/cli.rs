@@ -155,6 +155,12 @@ enum Commands {
         #[command(subcommand)]
         command: KpmAction,
     },
+
+    /// Hydra Rescue Shield (A/B stock backup, PC bundle export, key-combo auto-rescue)
+    Rescue {
+        #[command(subcommand)]
+        command: RescueAction,
+    },
 }
 
 #[derive(clap::Subcommand, Debug)]
@@ -681,6 +687,53 @@ enum KpmAction {
 }
 
 #[derive(clap::Subcommand, Debug)]
+enum RescueAction {
+    /// Back up clean stock boot/init_boot partitions across A/B slots
+    BackupSlots {
+        /// Do not export PC Fastboot bundle to /sdcard/Download/HydraSU_Backups
+        #[arg(long)]
+        no_export: bool,
+        /// Force overwrite clean backup when image changed
+        #[arg(long)]
+        force: bool,
+    },
+    /// Export existing stock backups and Fastboot scripts to Download/HydraSU_Backups
+    Export,
+    /// Show Rescue Shield status and partition backups
+    Status,
+    /// Configure Rescue Shield trigger mode and bootloop guard
+    Config {
+        /// Trigger mode: voldown_6x | alt_vol_4x | disabled
+        #[arg(long)]
+        trigger: Option<String>,
+        /// Enable or disable consecutive boot-failure keyless auto-rescue
+        #[arg(long)]
+        bootloop_guard: Option<String>,
+        /// Consecutive boot failures before keyless auto-rescue (2..=10)
+        #[arg(long)]
+        threshold: Option<u32>,
+        /// Auto-disable all modules on rescue (on/off)
+        #[arg(long)]
+        disable_modules: Option<String>,
+    },
+    /// Restore active slot from verified clean stock backup (or switch A/B slot)
+    Restore {
+        /// Run automatic rescue policy
+        #[arg(long)]
+        auto: bool,
+        /// Verify backup and print action without flashing or rebooting
+        #[arg(long)]
+        dry_run: bool,
+        /// Reason string written to last_rescue.log
+        #[arg(long, default_value = "manual")]
+        reason: String,
+    },
+    /// Internal short-lived bootanim key-combo watcher
+    #[command(hide = true)]
+    Watch,
+}
+
+#[derive(clap::Subcommand, Debug)]
 enum SusfsAutoloadAction {
     /// Enable auto-load and save a KMI fallback
     Enable {
@@ -1058,6 +1111,35 @@ pub fn run() -> Result<()> {
                 let on = susfsd::parse_toggle_arg(&enabled)?;
                 crate::kpm::set_autoload(on)
             }
+        },
+
+        Commands::Rescue { command } => match command {
+            RescueAction::BackupSlots { no_export, force } => {
+                let _ = crate::rescue::backup_slots(!no_export, force)?;
+                Ok(())
+            }
+            RescueAction::Export => {
+                let _ = crate::rescue::export_pc_bundle()?;
+                Ok(())
+            }
+            RescueAction::Status => crate::rescue::show_status(),
+            RescueAction::Config {
+                trigger,
+                bootloop_guard,
+                threshold,
+                disable_modules,
+            } => crate::rescue::set_config(
+                trigger.as_deref(),
+                bootloop_guard.as_deref(),
+                threshold,
+                disable_modules.as_deref(),
+            ),
+            RescueAction::Restore {
+                auto: _,
+                dry_run,
+                reason,
+            } => crate::rescue::restore_auto(&reason, dry_run),
+            RescueAction::Watch => crate::rescue::run_watcher(),
         },
 
         Commands::Kernel { command } => match command {

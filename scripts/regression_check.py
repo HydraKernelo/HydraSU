@@ -295,16 +295,67 @@ def check_i18n_and_scripts() -> None:
     en = {el.attrib["name"]: "".join(el.itertext()) for el in en_root.findall("string")}
     zh = {el.attrib["name"]: "".join(el.itertext()) for el in zh_root.findall("string")}
 
-    for fname in ("HydraFeatureScreen.kt", "HydraCommunityExt.kt", "HydraStealthCenter.kt", "Module.kt", "Template.kt"):
+    for fname in ("HydraFeatureScreen.kt", "HydraCommunityExt.kt", "HydraStealthCenter.kt", "HydraRescueCard.kt", "Module.kt", "Template.kt"):
         text = (SRC_DIR / "ui" / "screen" / fname).read_text(encoding="utf-8")
         for key in set(re.findall(r"R\.string\.([a-zA-Z0-9_]+)", text)):
             assert key in en and key in zh, f"{fname}: missing R.string.{key}"
-            assert sorted(re.findall(r"%\d+\$[sdf]", en[key])) == sorted(re.findall(r"%\d+\$[sdf]", zh[key])), (
-                f"Placeholder mismatch for {key}"
-            )
+            en_ph = sorted(re.findall(r"%(?:\d+\$)?[sdf]", en[key]))
+            zh_ph = sorted(re.findall(r"%(?:\d+\$)?[sdf]", zh[key]))
+            assert en_ph == zh_ph, f"Placeholder mismatch for {key}: {en_ph} vs {zh_ph}"
+
+    for fname in ("Install.kt", "Flash.kt"):
+        text = (SRC_DIR / "ui" / "screen" / fname).read_text(encoding="utf-8")
+        for key in set(re.findall(r"R\.string\.(hydra_rescue_[a-zA-Z0-9_]+)", text)):
+            assert key in en and key in zh, f"{fname}: missing R.string.{key}"
+            en_ph = sorted(re.findall(r"%(?:\d+\$)?[sdf]", en[key]))
+            zh_ph = sorted(re.findall(r"%(?:\d+\$)?[sdf]", zh[key]))
+            assert en_ph == zh_ph, f"Placeholder mismatch for {key}: {en_ph} vs {zh_ph}"
+
+    en_names = [el.attrib["name"] for el in en_root.findall("string")]
+    zh_names = [el.attrib["name"] for el in zh_root.findall("string")]
+    assert len(en_names) == len(set(en_names)), "Duplicate keys in values/strings.xml"
+    assert len(zh_names) == len(set(zh_names)), "Duplicate keys in values-zh-rCN/strings.xml"
 
     py_compile.compile(str(REPO_ROOT / "scripts" / "notify_release.py"), doraise=True)
     print("[PASS] Bilingual XML parity & notify_release.py compile checks passed")
+
+
+def check_v213_rescue_shield() -> None:
+    feat_h = (REPO_ROOT / "uapi" / "feature.h").read_text(encoding="utf-8")
+    assert "KSU_FEATURE_HYDRA_RESCUE = 10006" in feat_h, "Missing KSU_FEATURE_HYDRA_RESCUE = 10006"
+
+    boot_event_c = (REPO_ROOT / "kernel" / "runtime" / "boot_event.c").read_text(encoding="utf-8")
+    post_fs_body = boot_event_c.split("void on_post_fs_data(void)", 1)[1].split("extern void ext4_unregister_sysfs", 1)[0]
+    boot_done_body = boot_event_c.split("void on_boot_completed(void)", 1)[1]
+    assert "ksu_stop_input_hook_runtime();" not in post_fs_body, "on_post_fs_data must not stop input hook"
+    assert "ksu_stop_input_hook_runtime();" in boot_done_body, "on_boot_completed must stop input hook"
+
+    ksud_int_c = (REPO_ROOT / "kernel" / "runtime" / "ksud_integration.c").read_text(encoding="utf-8")
+    inp_body = ksud_int_c.split("int ksu_handle_input_handle_event(", 1)[1].split("bool ksu_is_fastbootd_requested(", 1)[0]
+    safe_body = ksud_int_c.split("bool ksu_is_safe_mode()", 1)[1].split("static void", 1)[0]
+    assert "ksu_stop_input_hook_runtime" not in inp_body, "input handler must not stop hook at 3 presses"
+    assert "ksu_stop_input_hook_runtime" not in safe_body, "ksu_is_safe_mode must not stop hook early"
+    assert "u64 ksu_get_hydra_rescue_state(void)" in ksud_int_c
+    assert "int ksu_set_hydra_rescue_mode(u64 val)" in ksud_int_c
+
+    init_c = (REPO_ROOT / "kernel" / "core" / "init.c").read_text(encoding="utf-8")
+    assert "ksu_register_feature_handler(&hydra_rescue_handler);" in init_c
+    assert "ksu_unregister_feature_handler(KSU_FEATURE_HYDRA_RESCUE);" in init_c
+
+    rescue_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "rescue.rs").read_text(encoding="utf-8")
+    for token in ("pub fn backup_slots", "pub fn export_pc_bundle", "pub fn restore_auto", "pub fn run_watcher", "BLKGETSIZE64", "ANDROID!"):
+        assert token in rescue_rs, f"rescue.rs missing {token}"
+    assert "mod rescue;" in (REPO_ROOT / "userspace" / "ksud" / "src" / "main.rs").read_text(encoding="utf-8")
+    assert "HydraRescue = 10006" in (REPO_ROOT / "userspace" / "ksud" / "src" / "feature_id.rs").read_text(encoding="utf-8")
+    assert "crate::rescue::backup_slots(true, false)" in (REPO_ROOT / "userspace" / "ksud" / "src" / "boot_patch.rs").read_text(encoding="utf-8")
+    assert "crate::rescue::on_post_fs_data_check();" in (REPO_ROOT / "userspace" / "ksud" / "src" / "init_event.rs").read_text(encoding="utf-8")
+    assert "crate::rescue::on_boot_completed();" in (REPO_ROOT / "userspace" / "ksud" / "src" / "init_event.rs").read_text(encoding="utf-8")
+    assert "Commands::Rescue" in (REPO_ROOT / "userspace" / "ksud" / "src" / "cli.rs").read_text(encoding="utf-8")
+
+    # Ensure no invalid Kotlin \$ escape in KsuCli.kt
+    ksu_cli = (SRC_DIR / "ui" / "util" / "KsuCli.kt").read_text(encoding="utf-8")
+    assert r'\$' not in ksu_cli, r"Found illegal Kotlin \$ escape in KsuCli.kt"
+    print("[PASS] v2.13 Hydra Rescue Shield kernel/ksud/UI contract checks passed")
 
 
 def main() -> int:
@@ -313,6 +364,7 @@ def main() -> int:
     check_demo_module(sh_bin)
     check_kpm_elf64_contract()
     check_i18n_and_scripts()
+    check_v213_rescue_shield()
     print("\nALL HYDRASU REGRESSION CHECKS PASSED")
     return 0
 

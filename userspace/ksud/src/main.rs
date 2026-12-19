@@ -47,6 +47,8 @@ mod preinit;
 #[cfg(target_os = "android")]
 mod profile;
 #[cfg(target_os = "android")]
+mod rescue;
+#[cfg(target_os = "android")]
 mod risk;
 #[cfg(target_os = "android")]
 mod resetprop;

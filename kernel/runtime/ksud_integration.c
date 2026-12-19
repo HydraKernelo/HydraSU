@@ -1,5 +1,7 @@
 #include "feature/selinux_hide.h"
 #include <linux/rcupdate.h>
+#include <linux/atomic.h>
+#include <linux/ktime.h>
 #include <linux/slab.h>
 #include <linux/mm.h>
 #include <asm/current.h>
@@ -480,6 +482,26 @@ static void ksu_handle_sys_read(unsigned int fd, char __user **buf_ptr, size_t *
 static unsigned int volumedown_pressed_count = 0;
 static unsigned int volumeup_pressed_count = 0;
 
+/* HydraSU v2.13 Rescue Shield: 8-second sliding-window key-combo capture */
+#define HYDRA_RESCUE_WINDOW_NS      (8000000000ULL)
+#define HYDRA_RESCUE_MODE_VOLDOWN_6X 0U
+#define HYDRA_RESCUE_MODE_ALT_4X     1U
+#define HYDRA_RESCUE_MODE_DISABLED   2U
+#define HYDRA_RESCUE_CMD_RESET       0xFFULL
+
+static atomic_t hydra_rescue_mode = ATOMIC_INIT(HYDRA_RESCUE_MODE_VOLDOWN_6X);
+static atomic_t hydra_rescue_vd_triggered = ATOMIC_INIT(0);
+static atomic_t hydra_rescue_alt_triggered = ATOMIC_INIT(0);
+static atomic_t hydra_rescue_vd_win = ATOMIC_INIT(0);
+static atomic_t hydra_rescue_alt_win = ATOMIC_INIT(0);
+static atomic_t hydra_input_hook_active = ATOMIC_INIT(0);
+
+static u64 hydra_vd_ts[6];
+static unsigned int hydra_vd_idx = 0;
+static u64 hydra_alt_ts[4];
+static unsigned int hydra_alt_len = 0;
+static unsigned int hydra_alt_last_code = 0;
+
 static bool is_volumedown_enough(unsigned int count)
 {
     return count >= 3;
@@ -490,27 +512,131 @@ static bool is_volumeup_enough(unsigned int count)
     return count >= 3;
 }
 
+static void hydra_rescue_record_key(unsigned int code)
+{
+    u64 now = ktime_get_boottime_ns();
+    unsigned int i;
+    unsigned int count;
+
+    if (code == KEY_VOLUMEDOWN) {
+        hydra_vd_ts[hydra_vd_idx % 6U] = now;
+        hydra_vd_idx++;
+        count = 0;
+        for (i = 0; i < 6U; i++) {
+            if (hydra_vd_ts[i] != 0 && now >= hydra_vd_ts[i] &&
+                (now - hydra_vd_ts[i]) <= HYDRA_RESCUE_WINDOW_NS) {
+                count++;
+            }
+        }
+        atomic_set(&hydra_rescue_vd_win, (int)count);
+        if (count >= 6U && !atomic_xchg(&hydra_rescue_vd_triggered, 1)) {
+            pr_warn("hydra_rescue: 6x volumedown combo detected in 8s window\n");
+        }
+    }
+
+    if (code == KEY_VOLUMEDOWN || code == KEY_VOLUMEUP) {
+        bool gap_ok = (hydra_alt_len == 0) ||
+                      (now >= hydra_alt_ts[hydra_alt_len - 1U] &&
+                       (now - hydra_alt_ts[hydra_alt_len - 1U]) <= HYDRA_RESCUE_WINDOW_NS);
+        if (hydra_alt_len == 0 || !gap_ok || code == hydra_alt_last_code) {
+            hydra_alt_ts[0] = now;
+            hydra_alt_len = 1;
+        } else if (hydra_alt_len < 4U) {
+            hydra_alt_ts[hydra_alt_len] = now;
+            hydra_alt_len++;
+        } else {
+            hydra_alt_ts[0] = hydra_alt_ts[1];
+            hydra_alt_ts[1] = hydra_alt_ts[2];
+            hydra_alt_ts[2] = hydra_alt_ts[3];
+            hydra_alt_ts[3] = now;
+        }
+        hydra_alt_last_code = code;
+
+        count = 0;
+        for (i = 0; i < hydra_alt_len; i++) {
+            if (hydra_alt_ts[i] != 0 && now >= hydra_alt_ts[i] &&
+                (now - hydra_alt_ts[i]) <= HYDRA_RESCUE_WINDOW_NS) {
+                count++;
+            }
+        }
+        atomic_set(&hydra_rescue_alt_win, (int)count);
+        if (count >= 4U && !atomic_xchg(&hydra_rescue_alt_triggered, 1)) {
+            pr_warn("hydra_rescue: 4x alternating volume combo detected in 8s window\n");
+        }
+    }
+}
+
+u64 ksu_get_hydra_rescue_state(void)
+{
+    u32 mode = (u32)atomic_read(&hydra_rescue_mode);
+    u32 vd_trig = atomic_read(&hydra_rescue_vd_triggered) ? 1U : 0U;
+    u32 alt_trig = atomic_read(&hydra_rescue_alt_triggered) ? 1U : 0U;
+    u32 active_trig = ((mode == HYDRA_RESCUE_MODE_VOLDOWN_6X && vd_trig) ||
+                       (mode == HYDRA_RESCUE_MODE_ALT_4X && alt_trig)) ? 1U : 0U;
+    u64 state = 0;
+
+    if (active_trig)
+        state |= 1ULL;
+    if (atomic_read(&hydra_input_hook_active))
+        state |= (1ULL << 1);
+    state |= ((u64)(mode & 0xFU) << 4);
+    state |= ((u64)((u32)atomic_read(&hydra_rescue_vd_win) & 0xFFU) << 8);
+    state |= ((u64)((u32)atomic_read(&hydra_rescue_alt_win) & 0xFFU) << 16);
+    if (vd_trig)
+        state |= (1ULL << 24);
+    if (alt_trig)
+        state |= (1ULL << 25);
+    return state;
+}
+
+int ksu_set_hydra_rescue_mode(u64 val)
+{
+    unsigned int i;
+
+    if (val == HYDRA_RESCUE_CMD_RESET) {
+        atomic_set(&hydra_rescue_vd_triggered, 0);
+        atomic_set(&hydra_rescue_alt_triggered, 0);
+        atomic_set(&hydra_rescue_vd_win, 0);
+        atomic_set(&hydra_rescue_alt_win, 0);
+        for (i = 0; i < 6U; i++)
+            hydra_vd_ts[i] = 0;
+        for (i = 0; i < 4U; i++)
+            hydra_alt_ts[i] = 0;
+        hydra_vd_idx = 0;
+        hydra_alt_len = 0;
+        hydra_alt_last_code = 0;
+        return 0;
+    }
+
+    if (val <= HYDRA_RESCUE_MODE_DISABLED) {
+        atomic_set(&hydra_rescue_mode, (int)val);
+        return 0;
+    }
+
+    return -EINVAL;
+}
+
 int ksu_handle_input_handle_event(unsigned int *type, unsigned int *code, int *value)
 {
     if (*type == EV_KEY && *code == KEY_VOLUMEDOWN) {
         int val = *value;
         if (val) {
-            // key pressed, count it
+            // key pressed, count it (keep hook active until boot_completed for Hydra Rescue Shield)
             volumedown_pressed_count += 1;
-            if (is_volumedown_enough(volumedown_pressed_count)) {
-                ksu_stop_input_hook_runtime();
-            }
+        }
+        if (val == 1) {
+            hydra_rescue_record_key(*code);
         }
     }
 
     if (*type == EV_KEY && *code == KEY_VOLUMEUP) {
         int val = *value;
         if (val) {
-            // key pressed, count it
+            // key pressed, count it (keep hook active until boot_completed for Hydra Rescue Shield)
             volumeup_pressed_count += 1;
-            if (is_volumeup_enough(volumeup_pressed_count)) {
-                ksu_stop_input_hook_runtime();
-            }
+        }
+        if (val == 1) {
+            hydra_rescue_record_key(*code);
         }
     }
 
@@ -534,9 +660,8 @@ bool ksu_is_safe_mode()
         return false;
     }
 
-    // stop hook first!
-    ksu_stop_input_hook_runtime();
-
+    // Do NOT stop input hook here: Hydra Rescue Shield keeps listening through
+    // second screen until on_boot_completed() so 3x->6x escalation works.
     pr_info("volumedown_pressed_count: %d\n", volumedown_pressed_count);
     if (is_volumedown_enough(volumedown_pressed_count)) {
         // pressed over 3 times
@@ -671,6 +796,7 @@ void ksu_stop_input_hook_runtime(void)
         return;
     }
     input_hook_stopped = true;
+    atomic_set(&hydra_input_hook_active, 0);
     schedule_work(&stop_input_hook_work);
 }
 
@@ -683,6 +809,7 @@ void __init ksu_ksud_init()
     ksu_syscall_table_hook(__NR_fstat, ksu_sys_fstat, &orig_sys_fstat);
 
     ret = register_kprobe(&input_event_kp);
+    atomic_set(&hydra_input_hook_active, ret == 0 ? 1 : 0);
     pr_info("ksud: input_event_kp: %d\n", ret);
 
     INIT_WORK(&stop_input_hook_work, do_stop_input_hook);

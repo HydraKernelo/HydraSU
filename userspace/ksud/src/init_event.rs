@@ -43,6 +43,8 @@ pub fn on_post_fs_data() -> Result<()> {
         return Ok(());
     }
 
+    crate::rescue::on_post_fs_data_check();
+
     utils::umask(0);
 
     // Clear all temporary module configs early
@@ -217,6 +219,7 @@ pub fn on_boot_completed() {
     info!("on_boot_completed triggered!");
 
     crate::preinit::on_boot_completed();
+    crate::rescue::on_boot_completed();
 
     run_stage("boot-completed", ScriptWait::NoWait);
 }

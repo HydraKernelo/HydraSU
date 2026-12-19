@@ -165,6 +165,11 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                         onStealthStateChanged = { stealthRefreshTick++ },
                         onOpenUltWizard = { showUltWizard = true },
                     )
+
+                    HydraRescueShieldCard(
+                        refreshTick = stealthRefreshTick,
+                        onStateChanged = { stealthRefreshTick++ },
+                    )
                 } else {
                     LiquidGlassCard(
                         modifier = Modifier.fillMaxWidth(),

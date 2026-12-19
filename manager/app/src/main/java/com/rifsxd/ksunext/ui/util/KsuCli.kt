@@ -25,6 +25,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.parcelize.Parcelize
 import org.json.JSONArray
 import java.io.File
+import java.security.MessageDigest
 import java.text.SimpleDateFormat
 import java.util.*
 import java.util.zip.ZipFile
@@ -432,6 +433,14 @@ fun installBoot(
 
     val result = flashWithIO("${getKsuDaemonPath()} $cmd", onStdout, onStderr)
     Log.i("KernelSU", "install boot result: ${result.isSuccess}")
+
+    if (bootFile != null && result.isSuccess) {
+        val displayName = runCatching { bootUri.getFileName(ksuApp) }
+            .getOrNull()
+            .orEmpty()
+            .ifBlank { "boot.img" }
+        archiveLocalPatchBackup(bootFile, displayName, onStdout)
+    }
 
     bootFile?.delete()
     lkmFile?.delete()
@@ -931,6 +940,207 @@ fun controlKpmModule(name: String, args: String): Pair<Boolean, String> {
 
 fun setKpmAutoload(enabled: Boolean): Boolean =
     execKsud("kpm auto-load ${if (enabled) "on" else "off"}", newShell = true, globalMnt = true)
+
+data class HydraRescuePartition(
+    val partition: String,
+    val slot: String,
+    val sizeBytes: Long,
+    val sha256Short: String,
+    val isCleanStock: Boolean,
+    val exists: Boolean,
+    val updatedAt: String,
+)
+
+data class HydraRescueStatus(
+    val activeSlot: String = "",
+    val isAb: Boolean = false,
+    val triggerMode: String = "voldown_6x",
+    val bootloopGuard: Boolean = false,
+    val bootloopThreshold: Int = 3,
+    val disableModulesOnRescue: Boolean = true,
+    val bootAttempts: Int = 0,
+    val kernelSupported: Boolean = false,
+    val inputHookActive: Boolean = false,
+    val lastRescue: String = "",
+    val lastExportDir: String = "",
+    val partitions: List<HydraRescuePartition> = emptyList(),
+)
+
+suspend fun getHydraRescueStatus(): HydraRescueStatus = withContext(Dispatchers.IO) {
+    val lines = createRootShell(true).newJob()
+        .add("${getKsuDaemonPath()} rescue status")
+        .to(ArrayList<String>(), null)
+        .exec()
+        .out
+    val map = mutableMapOf<String, String>()
+    val parts = mutableListOf<HydraRescuePartition>()
+    lines.forEach { line ->
+        if (line.startsWith("part=")) {
+            val kv = mutableMapOf<String, String>()
+            line.split('|').forEach { seg ->
+                val idx = seg.indexOf('=')
+                if (idx > 0) kv[seg.substring(0, idx).trim()] = seg.substring(idx + 1).trim()
+            }
+            val pName = kv["part"].orEmpty()
+            if (pName.isNotEmpty()) {
+                parts += HydraRescuePartition(
+                    partition = pName,
+                    slot = kv["slot"].orEmpty(),
+                    sizeBytes = kv["size"]?.toLongOrNull() ?: 0L,
+                    sha256Short = kv["sha256"].orEmpty(),
+                    isCleanStock = kv["clean"] == "true",
+                    exists = kv["exists"] == "true",
+                    updatedAt = kv["updated"].orEmpty(),
+                )
+            }
+        } else {
+            val idx = line.indexOf('=')
+            if (idx > 0) map[line.substring(0, idx).trim()] = line.substring(idx + 1).trim()
+        }
+    }
+    HydraRescueStatus(
+        activeSlot = map["active_slot"].orEmpty(),
+        isAb = map["is_ab"] == "true",
+        triggerMode = map["trigger_mode"].orEmpty().ifBlank { "voldown_6x" },
+        bootloopGuard = map["bootloop_guard"] == "true",
+        bootloopThreshold = map["bootloop_threshold"]?.toIntOrNull() ?: 3,
+        disableModulesOnRescue = map["disable_modules_on_rescue"] != "false",
+        bootAttempts = map["boot_attempts"]?.toIntOrNull() ?: 0,
+        kernelSupported = map["kernel_supported"] == "true",
+        inputHookActive = map["input_hook_active"] == "true",
+        lastRescue = map["last_rescue"].orEmpty(),
+        lastExportDir = map["last_export_dir"].orEmpty(),
+        partitions = parts,
+    )
+}
+
+fun backupHydraRescueSlots(exportSdcard: Boolean = true, force: Boolean = false): Pair<Boolean, String> {
+    val flags = buildList {
+        if (!exportSdcard) add("--no-export")
+        if (force) add("--force")
+    }.joinToString(" ")
+    val err = ArrayList<String>()
+    val res = createRootShell(true).newJob()
+        .add("${getKsuDaemonPath()} rescue backup-slots $flags".trim())
+        .to(ArrayList<String>(), err)
+        .exec()
+    return res.isSuccess to (res.out + err).joinToString("\n").trim()
+}
+
+fun exportHydraRescueBundle(): Pair<Boolean, String> {
+    val err = ArrayList<String>()
+    val res = createRootShell(true).newJob()
+        .add("${getKsuDaemonPath()} rescue export")
+        .to(ArrayList<String>(), err)
+        .exec()
+    return res.isSuccess to (res.out + err).joinToString("\n").trim()
+}
+
+fun setHydraRescueConfig(
+    triggerMode: String? = null,
+    bootloopGuard: Boolean? = null,
+    threshold: Int? = null,
+    disableModules: Boolean? = null,
+): Boolean {
+    val args = buildList {
+        if (triggerMode != null) add("--trigger ${triggerMode.shellQuote()}")
+        if (bootloopGuard != null) add("--bootloop-guard ${if (bootloopGuard) "on" else "off"}")
+        if (threshold != null) add("--threshold $threshold")
+        if (disableModules != null) add("--disable-modules ${if (disableModules) "on" else "off"}")
+    }.joinToString(" ")
+    if (args.isBlank()) return false
+    return execKsud("rescue config $args", newShell = true, globalMnt = true)
+}
+
+private fun fileSha256Hex(file: File): String {
+    val digest = MessageDigest.getInstance("SHA-256")
+    file.inputStream().use { input ->
+        val buf = ByteArray(64 * 1024)
+        while (true) {
+            val n = input.read(buf)
+            if (n <= 0) break
+            digest.update(buf, 0, n)
+        }
+    }
+    return digest.digest().joinToString("") { "%02x".format(it) }
+}
+
+private fun archiveLocalPatchBackup(
+    originalFile: File,
+    displayName: String,
+    onStdout: (String) -> Unit,
+): String? {
+    return runCatching {
+        val stamp = SimpleDateFormat("yyyyMMdd_HHmmss", Locale.US).format(Date())
+        val partGuess = if (displayName.contains("init_boot", ignoreCase = true)) "init_boot" else "boot"
+        val publicRoot = File(
+            Environment.getExternalStoragePublicDirectory(Environment.DIRECTORY_DOWNLOADS),
+            "HydraSU_Backups/local_$stamp"
+        )
+        val fallbackRoot = File(
+            ksuApp.getExternalFilesDir(Environment.DIRECTORY_DOWNLOADS) ?: ksuApp.filesDir,
+            "HydraSU_Backups/local_$stamp"
+        )
+        val targetDir = if (publicRoot.mkdirs() || publicRoot.isDirectory) {
+            publicRoot
+        } else {
+            fallbackRoot.mkdirs()
+            fallbackRoot
+        }
+        val savedImg = File(targetDir, "stock_original.img")
+        originalFile.copyTo(savedImg, overwrite = true)
+        val sha256 = fileSha256Hex(savedImg)
+        val safeName = displayName.replace("\"", "'")
+        val manifest = """
+            {
+              "schema_version": 1,
+              "source_mode": "local_patch",
+              "original_name": "$safeName",
+              "partition_guess": "$partGuess",
+              "file_name": "stock_original.img",
+              "size_bytes": ${savedImg.length()},
+              "sha256": "$sha256",
+              "created_at": "$stamp"
+            }
+        """.trimIndent() + "\n"
+        File(targetDir, "manifest.json").writeText(manifest)
+        val bat = listOf(
+            "@echo off",
+            "setlocal",
+            "cd /d \"%~dp0\"",
+            "echo HydraSU Rescue Shield - Local Patch Restore ($partGuess)",
+            "fastboot devices",
+            "echo Press any key to flash stock_original.img to $partGuess, or Ctrl+C to cancel.",
+            "pause >nul",
+            "fastboot flash $partGuess stock_original.img",
+            "fastboot reboot",
+            "pause",
+            ""
+        ).joinToString("\r\n")
+        File(targetDir, "rescue_fastboot_win.bat").writeText(bat)
+        val dollar = "$"
+        val sh = listOf(
+            "#!/usr/bin/env sh",
+            "set -eu",
+            "SCRIPT_DIR=\"${dollar}(CDPATH= cd -- \"${dollar}(dirname -- \"${dollar}0\")\" && pwd)\"",
+            "cd \"${dollar}SCRIPT_DIR\"",
+            "echo \"HydraSU Rescue Shield - Local Patch Restore ($partGuess)\"",
+            "fastboot devices",
+            "fastboot flash $partGuess stock_original.img",
+            "fastboot reboot",
+            ""
+        ).joinToString("\n")
+        val shFile = File(targetDir, "rescue_fastboot.sh")
+        shFile.writeText(sh)
+        shFile.setExecutable(true, false)
+        val path = targetDir.absolutePath
+        onStdout("[Hydra Rescue] Archived original image & Fastboot rescue scripts: $path")
+        onStdout("[Hydra Rescue] Fastboot command: fastboot flash $partGuess stock_original.img")
+        path
+    }.onFailure {
+        Log.w(TAG, "archiveLocalPatchBackup failed: ${it.message}")
+    }.getOrNull()
+}
 
 fun getMetaModule(): String {
     return ShellUtils.fastCmd("${getKsuDaemonPath()} module metamodule")

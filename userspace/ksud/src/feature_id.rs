@@ -19,10 +19,11 @@ pub enum FeatureId {
     AvcSpoof = 10003,
     HydraUname = 10004,
     HydraPathhide = 10005,
+    HydraRescue = 10006,
 }
 
 impl FeatureId {
-    pub const ALL: [Self; 9] = [
+    pub const ALL: [Self; 10] = [
         Self::SuCompat,
         Self::KernelUmount,
         Self::Sulog,
@@ -32,6 +33,7 @@ impl FeatureId {
         Self::AvcSpoof,
         Self::HydraUname,
         Self::HydraPathhide,
+        Self::HydraRescue,
     ];
 
     pub const fn from_u32(id: u32) -> Option<Self> {
@@ -45,6 +47,7 @@ impl FeatureId {
             10003 => Some(Self::AvcSpoof),
             10004 => Some(Self::HydraUname),
             10005 => Some(Self::HydraPathhide),
+            10006 => Some(Self::HydraRescue),
             _ => None,
         }
     }
@@ -60,6 +63,7 @@ impl FeatureId {
             Self::AvcSpoof => "avc_spoof",
             Self::HydraUname => "hydra_uname",
             Self::HydraPathhide => "hydra_pathhide",
+            Self::HydraRescue => "hydra_rescue",
         }
     }
 
@@ -90,6 +94,9 @@ impl FeatureId {
             Self::HydraPathhide => {
                 "Hydra Pathhide - dynamically hide sensitive /data/adb paths from untrusted apps"
             }
+            Self::HydraRescue => {
+                "Hydra Rescue Shield - boot/bootanim key-combo state for automatic stock rollback"
+            }
         }
     }
 }
@@ -105,6 +112,7 @@ pub fn parse_feature_id(name: &str) -> Result<FeatureId> {
         "avc_spoof" | "10003" => Ok(FeatureId::AvcSpoof),
         "hydra_uname" | "10004" => Ok(FeatureId::HydraUname),
         "hydra_pathhide" | "10005" => Ok(FeatureId::HydraPathhide),
+        "hydra_rescue" | "10006" => Ok(FeatureId::HydraRescue),
         _ => bail!("Unknown feature: {name}"),
     }
 }
