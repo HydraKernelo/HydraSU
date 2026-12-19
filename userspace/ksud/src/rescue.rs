@@ -670,15 +670,25 @@ fn vibrate_rescue_feedback() {
     vibrate_pulse(200);
 }
 
+const LINUX_REBOOT_MAGIC1: libc::c_uint = 0xfee1_dead;
+const LINUX_REBOOT_MAGIC2: libc::c_uint = 0x2812_1969;
+const LINUX_REBOOT_CMD_RESTART: libc::c_uint = 0x0123_4567;
+
 fn reboot_now() {
-    // SAFETY: sync() and libc::reboot / __system_property_set take static C strings.
+    // SAFETY: sync() and syscall(SYS_reboot) / __system_property_set take valid C values.
     unsafe {
         libc::sync();
         let ret = libc::__system_property_set(c"sys.powerctl".as_ptr(), c"reboot".as_ptr());
         if ret == 0 {
             thread::sleep(Duration::from_secs(3));
         }
-        libc::reboot(libc::RB_AUTOBOOT);
+        let _ = libc::syscall(
+            libc::SYS_reboot,
+            LINUX_REBOOT_MAGIC1,
+            LINUX_REBOOT_MAGIC2,
+            LINUX_REBOOT_CMD_RESTART,
+            std::ptr::null::<libc::c_void>(),
+        );
     }
 }
 
