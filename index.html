@@ -128,7 +128,7 @@
                 </div>
                 <div class="meta-row">
                   <span class="meta-key" data-i18n="meta.dateKey">发布日期</span>
-                  <span class="meta-val" id="meta-release-date">2026-12-10</span>
+                  <span class="meta-val" id="meta-release-date">2026-12-19</span>
                 </div>
                 <div class="meta-row">
                   <span class="meta-key" data-i18n="meta.signKey">APK 签名规格</span>
@@ -145,7 +145,7 @@
         <div class="container hero-showcase-wrap">
           <figure class="hero-showcase">
             <img src="./assets/hero-visual.png" alt="HydraSU Pure LKM and Dual-Mode Architecture Overview" width="1280" height="720" loading="lazy">
-            <figcaption class="hero-showcase-cap">HydraSU Pure LKM · SUSFS Engine · Managerless Browser Console Architecture</figcaption>
+            <figcaption class="hero-showcase-cap">HydraSU Pure LKM · SUSFS Engine · Hydra Rescue Shield · Managerless Browser Console</figcaption>
           </figure>
         </div>
       </section>
@@ -206,8 +206,8 @@
                   <line x1="2" x2="22" y1="2" y2="22"></line>
                 </svg>
               </div>
-              <h3 class="card-title" data-i18n="f4.title">多外观伪装与临检静音</h3>
-              <p class="card-body" data-i18n="f4.body">支持原版、系统更新、系统服务、设备维护 4 套桌面入口外观与彻底隐藏图标，提供一键临检静音模式并在退出时自动恢复快照。</p>
+              <h3 class="card-title" data-i18n="f4.title">多外观伪装、体检与临检静音</h3>
+              <p class="card-body" data-i18n="f4.body">支持 4 套系统图标外观与隐藏桌面图标，内置 LKM 能力检测、/data/local/tmp 清痕、TrickyStore / Zygisk 状态审计，以及一键临检静音与快照恢复。</p>
             </article>
 
             <article class="card">
@@ -218,8 +218,8 @@
                   <path d="M12 16h.01"></path>
                 </svg>
               </div>
-              <h3 class="card-title" data-i18n="f5.title">隐匿体检与环境清痕</h3>
-              <p class="card-body" data-i18n="f5.body">自动检测 LKM 驱动能力与模块状态，审计 /data/local/tmp、Magisk 残留、ADB、SELinux 与 TrickyStore / Zygisk，支持模块 preinit、热安装与软重启。</p>
+              <h3 class="card-title" data-i18n="f5.title">双槽备份与自动救砖护盾</h3>
+              <p class="card-body" data-i18n="f5.body">修补时自动备份纯净 A/B boot / init_boot（防脏覆盖）并导出 PC Fastboot 救砖包；卡一二屏 8 秒连按 6 次音量减自动回刷原版并禁模块，可选连续 3 次失败无按键自动救砖。</p>
             </article>
 
             <article class="card">
@@ -340,11 +340,13 @@
             </div>
             <details>
               <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--text);" data-i18n="dl.notesSummary">查看当前版本更新日志</summary>
-              <pre class="release-notes" id="release-notes-body">### HydraSU v2.08 更新内容（主页 LKM 驱动更新与管理器在线更新双修复）
+              <pre class="release-notes" id="release-notes-body">### HydraSU v2.13 (40213) — 2026-12-19
 
-- 修复主页不提示内核 LKM 驱动更新：kernel/Kbuild 直接读取仓库 VERSION 生成精准 KSU_VERSION_TAG；Home.kt 移除失灵的 isLkmBundled 与错位版本号比较，改为结合 Natives.isHydraUnameSupported() 与版本标签真实对比。
-- 修复管理器 APK 在线更新检查失灵：Downloader.kt 增加标准请求头、gh-proxy / ghfast 镜像轮询及 jsDelivr 国内直连兜底。
-- 最新 dev 分支已同步上游 KernelSU-Next（233dc619bd），原生合入全 8 路 SuSFS LKM、热安装、module preinit 与软重启。</pre>
+- 新增 Hydra Rescue Shield（内核特征号 10006 + ksud rescue）：自动备份纯净原厂 A/B 双槽 boot / init_boot（防脏镜像覆盖），并导出 PC Fastboot 一键救砖脚本（.bat / .sh + manifest.json）。
+- 覆盖第一屏末段与完整第二屏开机动画：默认 8 秒内连按 6 次音量减自动校验（ANDROID! / SHA-256 / BLKGETSIZE64）回刷原版并禁用全部模块重启；3–5 次保持为常规安全模式，可选交替按 4 次音量加减或开启连续 3 次开机失败无按键自动救砖。
+- 修复「设置」页打不开与回退栈异常，将 rootAvailable / getSelinuxEnforce / feature check 移至 IO 线程并修复 Shell 句柄泄漏。
+- 补全简体中文 values-zh-rCN/strings.xml 全部 65 条剩余英文词条；正式安装包统一使用官方 xxksu.keystore（v1+v2，禁用 v3，size 0x307）重签。
+- 全量同步上游 KernelSU-Next（233dc619bd）与全 8 路 GKI 2.0（5.10–6.18）kernelsu.ko / susfs_guard_lkm.ko。</pre>
             </details>
           </div>
         </div>
@@ -701,13 +703,13 @@ su -c 'uname -r; head -n 1 /proc/version'</pre>
               </article>
               <article class="card">
                 <span class="step-num">STEP 02</span>
-                <h3 class="card-title" data-i18n="g.b2t">模块异常与音量上键救砖</h3>
-                <p class="card-body" data-i18n="g.b2b">若因冲突模块导致无法开机，在开机阶段连续触发安全模式按键或音量上键救砖策略可自动禁用全部模块；已集成上游 fastbootd 音量上键救援支持。</p>
+                <h3 class="card-title" data-i18n="g.b2t">v2.13 救砖护盾与按键组合回滚</h3>
+                <p class="card-body" data-i18n="g.b2b">监听现覆盖第一屏末段与第二屏 bootanim 全程。卡屏时 8 秒连按 6 次音量减自动校验回刷原版镜像并禁用模块重启（3–5 次保持为安全模式）；亦可开启连续 3 次开机失败无按键自动救砖。</p>
               </article>
               <article class="card">
                 <span class="step-num">STEP 03</span>
-                <h3 class="card-title" data-i18n="g.b3t">恢复原厂镜像兜底</h3>
-                <p class="card-body" data-i18n="g.b3b">因为纯 LKM 模式不篡改内核源码树与 system 分区，随时通过 Fastboot 刷回此前备份的原厂 boot / init_boot 即可 100% 还原官方系统。</p>
+                <h3 class="card-title" data-i18n="g.b3t">PC Fastboot 一键救砖包兜底</h3>
+                <p class="card-body" data-i18n="g.b3b">每次直接安装、OTA 或本地修补都会将纯净原版镜像与 rescue_fastboot_win.bat / rescue_fastboot.sh 自动归档至 Download/HydraSU_Backups/，纯 LKM 不改内核源码与 system 分区，随时可一键还原官方状态。</p>
               </article>
             </div>
 
@@ -769,7 +771,8 @@ cd manager &amp;&amp; ./gradlew :app:assembleRelease</pre>
               <p class="card-body" data-i18n="auth.b1">负责 HydraSU 整体架构设计、LKM 内核隐匿特征开发（hydra_uname / hydra_pathhide / 安全的 ksu_patch_text 写入）、寄生与独立控制台协议，以及 CI 自动化发布。</p>
               <div class="person-actions">
                 <a class="btn btn-secondary btn-sm" href="https://github.com/HydraKernelo" target="_blank" rel="noopener noreferrer">GitHub</a>
-                <a class="btn btn-secondary btn-sm" href="https://t.me/hydrasuzzz" target="_blank" rel="noopener noreferrer">Telegram @hydrasuzzz</a>
+                <a class="btn btn-secondary btn-sm" href="https://t.me/hydrasuzzz" target="_blank" rel="noopener noreferrer">频道 @hydrasuzzz</a>
+                <a class="btn btn-secondary btn-sm" href="https://t.me/hydrasuchat" target="_blank" rel="noopener noreferrer">交流群 @hydrasuchat</a>
               </div>
             </article>
 
