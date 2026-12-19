@@ -14,6 +14,9 @@ import ipaddress
 import json
 import os
 import re
+import shutil
+import ssl
+import subprocess
 import sys
 import tempfile
 import urllib.error
@@ -196,6 +199,38 @@ def _collect_secrets() -> list[str]:
     return [s for s in dict.fromkeys(candidates) if s]
 
 
+def _curl_json_request(
+    url: str,
+    data: bytes | None,
+    headers: dict[str, str],
+    proxy_url: str | None,
+    timeout: int,
+    secrets: list[str],
+    method: str,
+) -> str:
+    curl_bin = shutil.which("curl.exe") or shutil.which("curl")
+    if not curl_bin:
+        raise RuntimeError("curl executable not found for Windows TLS fallback")
+
+    cmd: list[str] = [curl_bin, "-sS", "--max-time", str(timeout), "-X", method]
+    if proxy_url:
+        cmd.extend(["-x", proxy_url])
+    for k, v in headers.items():
+        cmd.extend(["-H", f"{k}: {v}"])
+
+    with tempfile.TemporaryDirectory(prefix="hydra_curl_") as td:
+        if data is not None:
+            body_path = Path(td) / "body.bin"
+            body_path.write_bytes(data)
+            cmd.extend(["--data-binary", f"@{body_path}"])
+        cmd.append(url)
+        proc = subprocess.run(cmd, capture_output=True, text=True, encoding="utf-8", errors="replace")
+        if proc.returncode != 0:
+            err = redact_secrets((proc.stderr or proc.stdout).strip()[:300], secrets)
+            raise RuntimeError(f"curl fallback failed (rc={proc.returncode}): {err}")
+        return proc.stdout
+
+
 def http_json_request(
     url: str,
     data: bytes | None,
@@ -219,8 +254,11 @@ def http_json_request(
         safe_body = redact_secrets(body.strip()[:300], secrets)
         raise RuntimeError(f"HTTP {exc.code} from endpoint ({safe_body})") from None
     except urllib.error.URLError as exc:
-        safe_reason = redact_secrets(str(exc.reason), secrets)
-        raise RuntimeError(f"Request error: {safe_reason}") from None
+        if os.name == "nt" and isinstance(exc.reason, ssl.SSLCertVerificationError):
+            raw = _curl_json_request(url, data, headers, proxy_url, timeout, secrets, method)
+        else:
+            safe_reason = redact_secrets(str(exc.reason), secrets)
+            raise RuntimeError(f"Request error: {safe_reason}") from None
 
     try:
         parsed = json.loads(raw)
