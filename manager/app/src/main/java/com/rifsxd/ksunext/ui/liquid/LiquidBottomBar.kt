@@ -138,10 +138,11 @@ fun LiquidFloatingBottomBar(
     val currentNavLambda by rememberUpdatedState(newValue = { idx: Int ->
         val destination = visibleDestinations.getOrNull(idx) ?: return@rememberUpdatedState
         if (destination.direction.route == currentRoute) return@rememberUpdatedState
+        val isSettingsTab = destination == BottomBarDestination.Settings
         navigator.navigate(destination.direction) {
-            popUpTo(NavGraphs.root.startRoute) { saveState = true }
+            popUpTo(NavGraphs.root.startRoute) { saveState = !isSettingsTab }
             launchSingleTop = true
-            restoreState = true
+            restoreState = !isSettingsTab
         }
     })
 

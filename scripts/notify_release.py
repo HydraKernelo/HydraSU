@@ -348,6 +348,10 @@ def encode_multipart_form(
     return b"".join(chunks), f"multipart/form-data; boundary={boundary}"
 
 
+def parse_tg_chat_ids(raw_chats: str) -> list[str]:
+    return [tok.strip() for tok in re.split(r"[,;\s]+", raw_chats) if tok.strip()]
+
+
 def send_telegram(
     version: str,
     apk: ApkInfo | None,
@@ -359,11 +363,12 @@ def send_telegram(
     secrets: list[str],
 ) -> bool:
     token = os.environ.get("TG_BOT_TOKEN", "").strip()
-    channel_id = os.environ.get("TG_CHANNEL_ID", "").strip()
+    raw_chats = os.environ.get("TG_CHANNEL_ID", "").strip()
     thread_id = os.environ.get("TG_THREAD_ID", "").strip()
     proxy_url = os.environ.get("TG_PROXY", "").strip() or None
 
-    if not token or not channel_id:
+    chat_ids = parse_tg_chat_ids(raw_chats)
+    if not token or not chat_ids:
         msg = "Telegram skipped: TG_BOT_TOKEN or TG_CHANNEL_ID not configured."
         if strict:
             raise RuntimeError(msg)
@@ -371,72 +376,110 @@ def send_telegram(
         return False
 
     base = api_base.rstrip("/")
-    keyboard_json = json.dumps(build_tg_keyboard(website_url, release_url), ensure_ascii=False)
+    keyboard = build_tg_keyboard(website_url, release_url)
+    keyboard_json = json.dumps(keyboard, ensure_ascii=False)
 
     attach_doc = apk is not None and apk.size_bytes <= MAX_TG_DOC_BYTES
     oversize_apk = apk is not None and apk.size_bytes > MAX_TG_DOC_BYTES
+    cached_file_id: str | None = None
+    failures: list[str] = []
 
-    if attach_doc and apk is not None:
-        caption = build_tg_text(
-            version,
-            apk,
-            notes,
-            release_url,
-            website_url,
-            MAX_TG_CAPTION_CHARS,
-            oversize_apk=False,
-        )
-        fields: list[tuple[str, str]] = [
-            ("chat_id", channel_id),
-            ("parse_mode", "HTML"),
-            ("caption", caption),
-            ("reply_markup", keyboard_json),
-        ]
-        if thread_id:
-            fields.append(("message_thread_id", str(int(thread_id))))
-        body, content_type = encode_multipart_form(
-            fields,
-            (
-                "document",
-                apk.name,
-                apk.path.read_bytes(),
-                "application/vnd.android.package-archive",
-            ),
-        )
-        endpoint = f"{base}/bot{token}/sendDocument"
-        headers = {"Content-Type": content_type}
-        timeout = 180
-    else:
-        text = build_tg_text(
-            version,
-            apk,
-            notes,
-            release_url,
-            website_url,
-            MAX_TG_MESSAGE_CHARS,
-            oversize_apk=oversize_apk,
-        )
-        payload: dict[str, Any] = {
-            "chat_id": channel_id,
-            "text": text,
-            "parse_mode": "HTML",
-            "disable_web_page_preview": True,
-            "reply_markup": build_tg_keyboard(website_url, release_url),
-        }
-        if thread_id:
-            payload["message_thread_id"] = int(thread_id)
-        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
-        endpoint = f"{base}/bot{token}/sendMessage"
-        headers = {"Content-Type": "application/json"}
-        timeout = 30
+    for chat_id in chat_ids:
+        try:
+            if attach_doc and apk is not None:
+                caption = build_tg_text(
+                    version,
+                    apk,
+                    notes,
+                    release_url,
+                    website_url,
+                    MAX_TG_CAPTION_CHARS,
+                    oversize_apk=False,
+                )
+                if cached_file_id:
+                    payload_doc: dict[str, Any] = {
+                        "chat_id": chat_id,
+                        "document": cached_file_id,
+                        "caption": caption,
+                        "parse_mode": "HTML",
+                        "reply_markup": keyboard,
+                    }
+                    if thread_id:
+                        payload_doc["message_thread_id"] = int(thread_id)
+                    body = json.dumps(payload_doc, ensure_ascii=False).encode("utf-8")
+                    endpoint = f"{base}/bot{token}/sendDocument"
+                    headers = {"Content-Type": "application/json"}
+                    timeout = 60
+                    mode = "sendDocument(file_id)"
+                else:
+                    fields: list[tuple[str, str]] = [
+                        ("chat_id", chat_id),
+                        ("parse_mode", "HTML"),
+                        ("caption", caption),
+                        ("reply_markup", keyboard_json),
+                    ]
+                    if thread_id:
+                        fields.append(("message_thread_id", str(int(thread_id))))
+                    body, content_type = encode_multipart_form(
+                        fields,
+                        (
+                            "document",
+                            apk.name,
+                            apk.path.read_bytes(),
+                            "application/vnd.android.package-archive",
+                        ),
+                    )
+                    endpoint = f"{base}/bot{token}/sendDocument"
+                    headers = {"Content-Type": content_type}
+                    timeout = 180
+                    mode = "sendDocument"
+            else:
+                text = build_tg_text(
+                    version,
+                    apk,
+                    notes,
+                    release_url,
+                    website_url,
+                    MAX_TG_MESSAGE_CHARS,
+                    oversize_apk=oversize_apk,
+                )
+                payload: dict[str, Any] = {
+                    "chat_id": chat_id,
+                    "text": text,
+                    "parse_mode": "HTML",
+                    "disable_web_page_preview": True,
+                    "reply_markup": keyboard,
+                }
+                if thread_id:
+                    payload["message_thread_id"] = int(thread_id)
+                body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+                endpoint = f"{base}/bot{token}/sendMessage"
+                headers = {"Content-Type": "application/json"}
+                timeout = 30
+                mode = "sendMessage"
 
-    resp = http_json_request(endpoint, body, headers, proxy_url, timeout, secrets, method="POST")
-    if resp.get("ok") is not True:
-        desc = redact_secrets(str(resp.get("description", resp)), secrets)
-        raise RuntimeError(f"Telegram API rejected request: {desc}")
+            resp = http_json_request(endpoint, body, headers, proxy_url, timeout, secrets, method="POST")
+            if resp.get("ok") is not True:
+                desc = redact_secrets(str(resp.get("description", resp)), secrets)
+                raise RuntimeError(f"Telegram API rejected request: {desc}")
 
-    mode = "sendDocument" if attach_doc else "sendMessage"
-    print(f"Telegram notification delivered via {mode}.")
+            if attach_doc and not cached_file_id:
+                result_obj = resp.get("result") or {}
+                doc_obj = result_obj.get("document") or {}
+                fid = doc_obj.get("file_id")
+                if isinstance(fid, str) and fid:
+                    cached_file_id = fid
+
+            print(f"Telegram notification delivered to {chat_id} via {mode}.")
+        except Exception as exc:
+            err_msg = redact_secrets(f"{chat_id}: {exc}", secrets)
+            failures.append(err_msg)
+            print(f"Telegram delivery failed for {err_msg}", file=sys.stderr)
+
+    if failures and len(failures) == len(chat_ids):
+        raise RuntimeError(f"All Telegram targets failed: {'; '.join(failures)}")
+    if failures:
+        raise RuntimeError(f"Partial Telegram failure: {'; '.join(failures)}")
     return True
 
 
@@ -484,6 +527,18 @@ def check_connectivity(targets: str, api_base: str, strict: bool, secrets: list[
                     raise RuntimeError(f"Telegram getMe rejected: {redact_secrets(str(resp), secrets)}")
                 res = resp.get("result") or {}
                 print(f"Telegram Bot OK: @{res.get('username', 'unknown')} ({res.get('first_name', '')})")
+                raw_chats = os.environ.get("TG_CHANNEL_ID", "").strip()
+                for cid in parse_tg_chat_ids(raw_chats):
+                    try:
+                        q = urllib.parse.urlencode({"chat_id": cid})
+                        cresp = http_json_request(f"{base}/bot{token}/getChat?{q}", None, {}, proxy_url, 15, secrets, method="GET")
+                        if cresp.get("ok") is True:
+                            cres = cresp.get("result") or {}
+                            print(f"  Chat {cid}: OK ({cres.get('type', '?')}, title={cres.get('title', '')})")
+                        else:
+                            print(f"  Chat {cid}: FAIL ({redact_secrets(str(cresp.get('description', cresp)), secrets)})")
+                    except Exception as cexc:
+                        print(f"  Chat {cid}: ERROR ({redact_secrets(str(cexc), secrets)})")
             except Exception as exc:
                 print(redact_secrets(f"Telegram check error: {exc}", secrets), file=sys.stderr)
                 exit_code = 1

@@ -105,11 +105,18 @@ fun execKsud(args: String, newShell: Boolean = false, globalMnt: Boolean = false
 }
 
 suspend fun getFeatureStatus(feature: String): String = withContext(Dispatchers.IO) {
-    val shell = createRootShell(true)
-    
-    val out = shell.newJob()
-        .add("${getKsuDaemonPath()} feature check $feature").to(ArrayList<String>(), null).exec().out
-    out.firstOrNull()?.trim().orEmpty()
+    runCatching {
+        withNewRootShell(globalMnt = true) {
+            newJob()
+                .add("${getKsuDaemonPath()} feature check $feature")
+                .to(ArrayList<String>(), null)
+                .exec()
+                .out
+                .firstOrNull()
+                ?.trim()
+                .orEmpty()
+        }
+    }.getOrDefault("")
 }
 
 suspend fun getFeaturePersistValue(feature: String): Long? = readFeatureValue("--config $feature")
@@ -118,12 +125,17 @@ suspend fun getFeaturePersistValue(feature: String): Long? = readFeatureValue("-
 suspend fun getFeatureValue(feature: String): Long? = readFeatureValue(feature)
 
 private suspend fun readFeatureValue(args: String): Long? = withContext(Dispatchers.IO) {
-    val shell = createRootShell(true)
-    
-    val out = shell.newJob()
-        .add("${getKsuDaemonPath()} feature get $args").to(ArrayList<String>(), null).exec().out
-    val valueLine = out.firstOrNull { it.trim().startsWith("Value:") } ?: return@withContext null
-    valueLine.substringAfter("Value:").trim().toLongOrNull()
+    runCatching {
+        withNewRootShell(globalMnt = true) {
+            val out = newJob()
+                .add("${getKsuDaemonPath()} feature get $args")
+                .to(ArrayList<String>(), null)
+                .exec()
+                .out
+            val valueLine = out.firstOrNull { it.trim().startsWith("Value:") } ?: return@withNewRootShell null
+            valueLine.substringAfter("Value:").trim().toLongOrNull()
+        }
+    }.getOrNull()
 }
 
 fun install() {

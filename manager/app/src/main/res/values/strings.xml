@@ -5,8 +5,8 @@
     <string name="issue_report_body_2">Report it as soon as possible</string>
     <string name="issue_report_github">Report on GitHub</string>
     <string name="issue_report_telegram">Contact via Telegram</string>
-    <string name="issue_report_github_link">https://github.com/HydraSU/HydraSU/issues</string>
-    <string name="issue_report_telegram_link">https://t.me/hydrasuzzz</string>
+    <string name="issue_report_github_link">https://github.com/HydraKernelo/HydraSU/issues</string>
+    <string name="issue_report_telegram_link">https://t.me/hydrasuchat</string>
     <string name="confirm">Confirm</string>
     <string name="app_name" translatable="false">HydraSU</string>
     <string name="home">Home</string>
@@ -609,5 +609,7 @@
     <string name="hydra_rescue_flash_card_title">Rescue Backup Saved</string>
     <string name="hydra_rescue_flash_card_path">Path: %s</string>
     <string name="hydra_rescue_flash_card_hint">On boot hang (first or second screen), press Volume Down 6 times within 8 seconds to auto-restore stock image.</string>
+    <string name="hydra_settings_entry_title">Hydra Feature Center</string>
+    <string name="hydra_settings_entry_desc">Stealth diagnostics, instant uname/pathhide, parasite console, and Rescue Shield live in the Hydra tab.</string>
 </resources>
 <!-- HydraSU build marker -->

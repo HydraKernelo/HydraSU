@@ -59,6 +59,7 @@ import com.maxkeppeler.sheets.list.models.ListOption
 import com.maxkeppeler.sheets.list.models.ListSelection
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
+import com.ramcosta.composedestinations.generated.NavGraphs
 import com.ramcosta.composedestinations.generated.destinations.*
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.ramcosta.composedestinations.navigation.EmptyDestinationsNavigator
@@ -122,11 +123,13 @@ fun SettingScreen(navigator: DestinationsNavigator) {
     }
     val loadingDialog = rememberLoadingDialog()
 
-    var isUnrooted by remember { mutableStateOf(!rootAvailable()) }
+    var isUnrooted by remember { mutableStateOf(!isManager) }
     val bodyBackdrop = rememberLiquidBackdrop()
 
     LaunchedEffect(Unit) {
-        isUnrooted = !rootAvailable()
+        isUnrooted = withContext(Dispatchers.IO) {
+            runCatching { !rootAvailable() }.getOrDefault(true)
+        }
     }
 
     val exportBugreportLauncher = rememberLauncherForActivityResult(
@@ -156,25 +159,41 @@ fun SettingScreen(navigator: DestinationsNavigator) {
     var isSulogEnabled by rememberSaveable { mutableStateOf(false) }
     var avcSpoofStatus by rememberSaveable { mutableStateOf("") }
 
-    LaunchedEffect(Unit) {
-        suCompatStatus = getFeatureStatus("su_compat")
-        kernelUmountStatus = getFeatureStatus("kernel_umount")
-        sulogStatus = getFeatureStatus("sulog")
-        isSulogEnabled = if (sulogStatus == "forced") {
-            getFeatureValue("sulog") == 1L
-        } else {
-            getFeaturePersistValue("sulog") == 1L
+    LaunchedEffect(ksuVersion) {
+        if (ksuVersion == null) return@LaunchedEffect
+        val loaded = withContext(Dispatchers.IO) {
+            val sc = runCatching { getFeatureStatus("su_compat") }.getOrDefault("")
+            val ku = runCatching { getFeatureStatus("kernel_umount") }.getOrDefault("")
+            val sl = runCatching { getFeatureStatus("sulog") }.getOrDefault("")
+            val slEnabled = runCatching {
+                if (sl == "forced") {
+                    getFeatureValue("sulog") == 1L
+                } else {
+                    getFeaturePersistValue("sulog") == 1L
+                }
+            }.getOrDefault(false)
+            val ar = runCatching { getFeatureStatus("adb_root") }.getOrDefault("")
+            val ssa = runCatching { getFeatureStatus("shell_su_adb_only") }.getOrDefault("")
+            val ssaEnabled = runCatching {
+                if (ssa == "forced") {
+                    getFeatureValue("shell_su_adb_only") == 1L
+                } else {
+                    getFeaturePersistValue("shell_su_adb_only") == 1L
+                }
+            }.getOrDefault(false)
+            val sh = runCatching { getFeatureStatus("selinux_hide") }.getOrDefault("")
+            val avc = runCatching { getFeatureStatus("avc_spoof") }.getOrDefault("")
+            listOf(sc, ku, sl, slEnabled.toString(), ar, ssa, ssaEnabled.toString(), sh, avc)
         }
-        adbRootStatus = getFeatureStatus("adb_root")
-        shellSuAdbOnlyStatus = getFeatureStatus("shell_su_adb_only")
-        isShellSuAdbOnlyEnabled = if (shellSuAdbOnlyStatus == "forced") {
-            getFeatureValue("shell_su_adb_only") == 1L
-        } else {
-            getFeaturePersistValue("shell_su_adb_only") == 1L
-        }
-
-        selinuxHideStatus = getFeatureStatus("selinux_hide")
-        avcSpoofStatus = getFeatureStatus("avc_spoof")
+        suCompatStatus = loaded[0]
+        kernelUmountStatus = loaded[1]
+        sulogStatus = loaded[2]
+        isSulogEnabled = loaded[3] == "true"
+        adbRootStatus = loaded[4]
+        shellSuAdbOnlyStatus = loaded[5]
+        isShellSuAdbOnlyEnabled = loaded[6] == "true"
+        selinuxHideStatus = loaded[7]
+        avcSpoofStatus = loaded[8]
     }
 
     Scaffold(
@@ -217,18 +236,26 @@ fun SettingScreen(navigator: DestinationsNavigator) {
                     ListItem(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .clickable { navigator.navigate(HydraFeatureScreenDestination) },
+                            .clickable {
+                                navigator.navigate(HydraFeatureScreenDestination) {
+                                    popUpTo(NavGraphs.root.startRoute) {
+                                        saveState = true
+                                    }
+                                    launchSingleTop = true
+                                    restoreState = true
+                                }
+                            },
                         colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                         leadingContent = { Icon(Icons.Outlined.Shield, null) },
                         headlineContent = {
                             Text(
-                                text = "Hydra 特色功能中心",
+                                text = stringResource(R.string.hydra_settings_entry_title),
                                 style = MaterialTheme.typography.titleMedium,
                                 fontWeight = FontWeight.SemiBold,
                             )
                         },
                         supportingContent = {
-                            Text("隐匿体检、0 秒内核名/路径隐藏、寄生工作台与无管理器模式已迁移至底栏「Hydra」专页")
+                            Text(stringResource(R.string.hydra_settings_entry_desc))
                         },
                     )
                 }
@@ -301,7 +328,7 @@ private fun KernelFeaturesCard(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             var umountChecked by rememberSaveable {
-                mutableStateOf(Natives.isDefaultUmountModules())
+                mutableStateOf(runCatching { Natives.isDefaultUmountModules() }.getOrDefault(false))
             }
 
             SwitchItem(
@@ -318,7 +345,7 @@ private fun KernelFeaturesCard(
             }
 
             var isSuEnabled by rememberSaveable {
-                mutableStateOf(Natives.isSuEnabled())
+                mutableStateOf(runCatching { Natives.isSuEnabled() }.getOrDefault(false))
             }
 
             val suCompatSummary = when (suCompatStatus) {
@@ -345,7 +372,7 @@ private fun KernelFeaturesCard(
             }
 
             var isKernelUmountEnabled by rememberSaveable {
-                mutableStateOf(Natives.isKernelUmountEnabled())
+                mutableStateOf(runCatching { Natives.isKernelUmountEnabled() }.getOrDefault(false))
             }
             val kernelUmountSummary = when (kernelUmountStatus) {
                 "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
@@ -392,7 +419,7 @@ private fun KernelFeaturesCard(
             }
 
             var isAdbRootEnabled by rememberSaveable {
-                mutableStateOf(Natives.isAdbRootEnabled())
+                mutableStateOf(runCatching { Natives.isAdbRootEnabled() }.getOrDefault(false))
             }
             val adbRootSummary = when (adbRootStatus) {
                 "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
@@ -440,7 +467,7 @@ private fun KernelFeaturesCard(
             }
 
             var isSelinuxHideEnabled by rememberSaveable {
-                mutableStateOf(Natives.isSelinuxHideEnabled())
+                mutableStateOf(runCatching { Natives.isSelinuxHideEnabled() }.getOrDefault(false))
             }
             val selinuxHideSummary = when (selinuxHideStatus) {
                 "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
@@ -487,7 +514,7 @@ private fun KernelFeaturesCard(
             }
 
             var isAvcSpoofEnabled by rememberSaveable {
-                mutableStateOf(Natives.isAvcSpoofEnabled())
+                mutableStateOf(runCatching { Natives.isAvcSpoofEnabled() }.getOrDefault(false))
             }
             val avcSpoofSummary = when (avcSpoofStatus) {
                 "unsupported" -> stringResource(id = R.string.feature_status_unsupported_summary)
@@ -522,7 +549,7 @@ private fun SecurityCard(
 ) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
-    val isGkiKernel = remember { getKernelVersion().isGKI() }
+    val isGkiKernel = remember { runCatching { getKernelVersion().isGKI() }.getOrDefault(false) }
     var susfsAlreadySupported by remember { mutableStateOf(false) }
     var susfsGuardLkmLoaded by remember { mutableStateOf(false) }
     var susfsLoadInProgress by remember { mutableStateOf(false) }
@@ -651,7 +678,12 @@ private fun SecurityCard(
             verticalArrangement = Arrangement.spacedBy(4.dp)
         ) {
             var isSelinuxPermissive by rememberSaveable {
-                mutableStateOf(getSelinuxEnforce() == false)
+                mutableStateOf(false)
+            }
+            LaunchedEffect(Unit) {
+                isSelinuxPermissive = withContext(Dispatchers.IO) {
+                    runCatching { getSelinuxEnforce() == false }.getOrDefault(false)
+                }
             }
 
             SwitchItem(
@@ -888,7 +920,7 @@ private fun AppSettingsCard(
                 mutableStateOf(prefs.getBoolean("enable_biometric_lock", false))
             }
             var appLockTimeout by rememberSaveable {
-                mutableStateOf(prefs.getLong("app_lock_timeout", 60000L))
+                mutableStateOf(runCatching { prefs.getLong("app_lock_timeout", 60000L) }.getOrDefault(60000L))
             }
             var showTimeoutMenu by remember { mutableStateOf(false) }
 
