@@ -3,28 +3,28 @@
 
   var REPO = "HydraKernelo/HydraSU";
   var FALLBACK = {
-    tag: "v2.08",
-    code: "40208",
-    date: "2026-12-10",
+    tag: "v2.14",
+    code: "40214",
+    date: "2026-12-26",
     assets: {
       apk: {
-        name: "HydraSU_v2.08_40208-release.apk",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_v2.08_40208-release.apk",
-        size: 18219717
+        name: "HydraSU_2.14_40214-release.apk",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_2.14_40214-release.apk",
+        size: 24254458
       },
       lkm: {
-        name: "HydraSU_v2.08_LKM_all_kmi.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_v2.08_LKM_all_kmi.zip",
-        size: 907956
+        name: "HydraSU_v2.14_LKM_all_kmi.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_v2.14_LKM_all_kmi.zip",
+        size: 3256733
       },
       console: {
-        name: "HydraSU_Standalone_Console_v3.2.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_Standalone_Console_v3.2.zip",
-        size: 1182243
+        name: "HydraSU_Standalone_Console_v3.5.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_Standalone_Console_v3.5.zip",
+        size: 1183931
       },
       autostart: {
         name: "HydraSU_AutoStart_v2.5.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_AutoStart_v2.5.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_AutoStart_v2.5.zip",
         size: 2239
       }
     }
@@ -175,6 +175,8 @@
       "road.r6d": "Add complete EN / zh-rCN i18n, pre-flash module safety check dialog, 3 built-in App Profile security presets, automated regression suite, Telegram/NapCatQQ release notifier, and static community catalog.",
       "road.r7t": "A/B Dual-Slot Backup & Auto-Rescue Shield",
       "road.r7d": "Auto-backup clean stock A/B boot / init_boot images with PC Fastboot rescue script export; press VolDown 6x in 8s on late boot-logo or boot-animation hang to restore stock and disable modules (3x-5x remains Safe Mode), plus optional keyless auto-rescue after 3 consecutive boot failures, Settings stability fixes, and complete zh-rCN i18n.",
+      "road.r8t": "Scenario Presets, Config Bundle & Console v3.5",
+      "road.r8d": "Add Banking/Gaming/Daily reversible stealth presets with target app detection, SHA-256 verified HydraSU config bundle export/restore, unified rescue endpoints across both consoles (Standalone Console v3.5), macOS CI fault tolerance, and official 0x307-signed GitHub Release v2.14.",
       "faq.title": "Frequently Asked Questions",
       "faq.q1": "Why did kernel name hiding not apply immediately after updating the APK",
       "faq.a1": "Updating the APK does not replace the kernelsu.ko flashed inside your boot image. Tap Home -> Install -> Direct Install and reboot once so the v2.07+ kernel module takes over.",
