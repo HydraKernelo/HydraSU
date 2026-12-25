@@ -89,13 +89,13 @@
               专注隐匿边界清晰、卸载管理器后仍完全可控、低侵入纯 LKM 驱动。内置 android12-5.10 至 android17-6.18 全 8 路 KMI 内核模块，支持 0 秒内核版本与路径隐藏、寄生工作台、无管理器独立控制台、SuSFS LKM 在线加载与原生液态玻璃界面。
             </p>
             <div class="btn-group">
-              <a class="btn btn-primary download-link" id="hero-dl-btn" data-asset="apk" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_v2.08_40208-release.apk">
+              <a class="btn btn-primary download-link" id="hero-dl-btn" data-asset="apk" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_2.14_40214-release.apk">
                 <svg class="ic" viewBox="0 0 24 24" aria-hidden="true">
                   <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path>
                   <polyline points="7 10 12 15 17 10"></polyline>
                   <line x1="12" x2="12" y1="15" y2="3"></line>
                 </svg>
-                <span id="hero-dl-label">下载最新版 v2.08</span>
+                <span id="hero-dl-label">下载最新版 v2.14</span>
               </a>
               <button type="button" class="btn btn-secondary" data-goto-view="guide" data-i18n="hero.guideBtn">部署与升级教程</button>
               <a class="btn btn-secondary" href="https://github.com/HydraKernelo/HydraSU" target="_blank" rel="noopener noreferrer">
@@ -111,7 +111,7 @@
             <div class="meta-inner">
               <div class="meta-head">
                 <span class="meta-head-title" data-i18n="meta.title">当前稳定构建</span>
-                <span class="meta-tag" id="meta-version-badge">Release v2.08 · Dev v2.13</span>
+                <span class="meta-tag" id="meta-version-badge">Release v2.14</span>
               </div>
               <div class="meta-list">
                 <div class="meta-row">
@@ -128,7 +128,7 @@
                 </div>
                 <div class="meta-row">
                   <span class="meta-key" data-i18n="meta.dateKey">发布日期</span>
-                  <span class="meta-val" id="meta-release-date">2026-12-19</span>
+                  <span class="meta-val" id="meta-release-date">2026-12-26</span>
                 </div>
                 <div class="meta-row">
                   <span class="meta-key" data-i18n="meta.signKey">APK 签名规格</span>
@@ -253,7 +253,7 @@
               <button type="button" class="seg-btn" data-mirror="ghproxy" data-i18n="dl.mProxy">国内镜像 gh-proxy</button>
               <button type="button" class="seg-btn" data-mirror="ghfast" data-i18n="dl.mFast">国内镜像 ghfast</button>
             </div>
-            <span class="release-status" id="release-sync-status">当前展示版本：v2.08 (40208)</span>
+            <span class="release-status" id="release-sync-status">当前展示版本：v2.14 (40214)</span>
           </div>
 
           <div class="grid-2">
@@ -261,14 +261,14 @@
               <div class="dl-meta">
                 <div class="dl-top">
                   <span class="dl-type" data-i18n="dl.apkTag">管理器安装包</span>
-                  <span class="dl-size" id="size-apk">17.4 MB</span>
+                  <span class="dl-size" id="size-apk">23.1 MB</span>
                 </div>
                 <h3 class="card-title" data-i18n="dl.apkTitle">HydraSU Manager APK</h3>
                 <p class="card-body" data-i18n="dl.apkDesc">内嵌全 8 路 KMI 驱动与 ksud，采用专用包名 io.hydra.kernel 与 v2 固定签名，安装即可直接修补或直装 LKM。</p>
-                <code class="dl-file mono" id="name-apk">HydraSU_v2.08_40208-release.apk</code>
+                <code class="dl-file mono" id="name-apk">HydraSU_2.14_40214-release.apk</code>
               </div>
               <div class="dl-foot">
-                <a class="btn btn-primary btn-sm download-link" data-asset="apk" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_v2.08_40208-release.apk">
+                <a class="btn btn-primary btn-sm download-link" data-asset="apk" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_2.14_40214-release.apk">
                   <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
                   <span data-i18n="common.download">下载 APK</span>
                 </a>
@@ -279,14 +279,14 @@
               <div class="dl-meta">
                 <div class="dl-top">
                   <span class="dl-type" data-i18n="dl.lkmTag">内核驱动合集</span>
-                  <span class="dl-size" id="size-lkm">887 KB</span>
+                  <span class="dl-size" id="size-lkm">3.11 MB</span>
                 </div>
                 <h3 class="card-title" data-i18n="dl.lkmTitle">全 8 路 GKI KMI .ko 归档</h3>
-                <p class="card-body" data-i18n="dl.lkmDesc">包含 android12-5.10 至 android17-6.18 全部 kernelsu.ko，供命令行 ksud、电脑端手动修补或极限排错使用。</p>
-                <code class="dl-file mono" id="name-lkm">HydraSU_v2.08_LKM_all_kmi.zip</code>
+                <p class="card-body" data-i18n="dl.lkmDesc">包含 android12-5.10 至 android17-6.18 全部 kernelsu.ko 与 susfs_guard_lkm.ko，供命令行 ksud、电脑端手动修补或极限排错使用。</p>
+                <code class="dl-file mono" id="name-lkm">HydraSU_v2.14_LKM_all_kmi.zip</code>
               </div>
               <div class="dl-foot">
-                <a class="btn btn-secondary btn-sm download-link" data-asset="lkm" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_v2.08_LKM_all_kmi.zip">
+                <a class="btn btn-secondary btn-sm download-link" data-asset="lkm" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_v2.14_LKM_all_kmi.zip">
                   <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
                   <span data-i18n="common.downloadZip">下载驱动合集</span>
                 </a>
@@ -301,10 +301,10 @@
                 </div>
                 <h3 class="card-title" data-i18n="dl.consoleTitle">独立控制台模块 (Standalone Console)</h3>
                 <p class="card-body" data-i18n="dl.consoleDesc">自带 busybox httpd 与 CGI 路由器。卸载管理器后继续通过 127.0.0.1:38214 浏览器管理模块与权限（APK 内置，亦可单独刷入）。</p>
-                <code class="dl-file mono" id="name-console">HydraSU_Standalone_Console_v3.4.zip (Dev) / v3.2.zip</code>
+                <code class="dl-file mono" id="name-console">HydraSU_Standalone_Console_v3.5.zip</code>
               </div>
               <div class="dl-foot">
-                <a class="btn btn-secondary btn-sm download-link" data-asset="console" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_Standalone_Console_v3.2.zip">
+                <a class="btn btn-secondary btn-sm download-link" data-asset="console" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_Standalone_Console_v3.5.zip">
                   <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
                   <span data-i18n="common.downloadModule">下载模块 ZIP</span>
                 </a>
@@ -322,7 +322,7 @@
                 <code class="dl-file mono" id="name-autostart">HydraSU_AutoStart_v2.5.zip</code>
               </div>
               <div class="dl-foot">
-                <a class="btn btn-secondary btn-sm download-link" data-asset="autostart" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.08/HydraSU_AutoStart_v2.5.zip">
+                <a class="btn btn-secondary btn-sm download-link" data-asset="autostart" href="https://github.com/HydraKernelo/HydraSU/releases/download/v2.14/HydraSU_AutoStart_v2.5.zip">
                   <svg class="ic ic-sm" viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"></path><polyline points="7 10 12 15 17 10"></polyline><line x1="12" x2="12" y1="15" y2="3"></line></svg>
                   <span data-i18n="common.downloadModule">下载模块 ZIP</span>
                 </a>
@@ -340,13 +340,13 @@
             </div>
             <details>
               <summary style="cursor:pointer;font-size:13px;font-weight:600;color:var(--text);" data-i18n="dl.notesSummary">查看当前版本更新日志</summary>
-              <pre class="release-notes" id="release-notes-body">### HydraSU v2.13 (40213) — 2026-12-19
+              <pre class="release-notes" id="release-notes-body">### HydraSU v2.14 (40214) — 2026-12-26
 
-- 新增 Hydra Rescue Shield（内核特征号 10006 + ksud rescue）：自动备份纯净原厂 A/B 双槽 boot / init_boot（防脏镜像覆盖），并导出 PC Fastboot 一键救砖脚本（.bat / .sh + manifest.json）。
-- 覆盖第一屏末段与完整第二屏开机动画：默认 8 秒内连按 6 次音量减自动校验（ANDROID! / SHA-256 / BLKGETSIZE64）回刷原版并禁用全部模块重启；3–5 次保持为常规安全模式，可选交替按 4 次音量加减或开启连续 3 次开机失败无按键自动救砖。
-- 修复「设置」页打不开与回退栈异常，将 rootAvailable / getSelinuxEnforce / feature check 移至 IO 线程并修复 Shell 句柄泄漏。
-- 补全简体中文 values-zh-rCN/strings.xml 全部 65 条剩余英文词条；正式安装包统一使用官方 xxksu.keystore（v1+v2，禁用 v3，size 0x307）重签。
-- 全量同步上游 KernelSU-Next（233dc619bd）与全 8 路 GKI 2.0（5.10–6.18）kernelsu.ko / susfs_guard_lkm.ko。</pre>
+- 新增场景化隐匿预设（金融支付 / 竞技游戏 / 日常均衡）：自动识别已安装目标应用，协调内核 uname/pathhide、SUSFS 规则与 Umount 模块卸载（不撤销已授权 Root），应用前自动保存可回滚快照。
+- 新增 HydraSU 完整配置包导出与恢复（hydrasu-config-bundle-v1）：打包 /data/adb/hydra 隐匿开关、SUSFS 规则、救砖配置与模板（可选包含控制台密钥），附带 SHA-256 清单校验与即时重载。
+- 双端控制台对齐升级至 v3.5：寄生工作台与独立控制台统一新增 /api/rescue、/api/rescue/backup 与 /api/rescue/log 接口，状态页新增救砖护盾卡片。
+- 加固 CI 流水线：在 ksud.yml 中对 macos-latest 桌面任务增加容错隔离，避免偶发队列/取消影响 Android 构建。
+- 发布官方 0x307 固定签名 Release v2.14（内含全部 16 个 GKI 2.0 KMI kernelsu.ko / susfs_guard_lkm.ko），同步更新官网下载中心与管理器内检查更新。</pre>
             </details>
           </div>
         </div>
@@ -488,6 +488,13 @@
               <div class="roadmap-content">
                 <span class="roadmap-title" data-i18n="road.r7t">A/B 双槽原厂备份与自动救砖护盾</span>
                 <span class="roadmap-desc" data-i18n="road.r7d">修补时自动备份纯净原厂 A/B 双槽 boot / init_boot 并导出 PC Fastboot 救砖脚本；卡第一屏末段或第二屏时 8 秒连按 6 次音量下自动回刷并禁模块重启（3–5 次仍为安全模式），支持可选连续 3 次启动失败无按键自动救砖与槽位兜底回切；同步修复设置页稳定性并补全简体中文词条。</span>
+              </div>
+            </div>
+            <div class="roadmap-row">
+              <span class="roadmap-ver done">v2.14</span>
+              <div class="roadmap-content">
+                <span class="roadmap-title" data-i18n="road.r8t">场景化隐匿预设・完整配置包与双端控制台 v3.5</span>
+                <span class="roadmap-desc" data-i18n="road.r8d">落地金融支付/竞技游戏/日常均衡一键隐匿预设（带快照回滚）、SHA-256 校验的 HydraSU 完整配置包导出恢复、双端控制台救砖接口对齐、CI macOS 容错加固，并正式发布 0x307 签名 Release v2.14。</span>
               </div>
             </div>
           </div>
@@ -748,7 +755,7 @@ cd manager &amp;&amp; ./gradlew :app:assembleRelease</pre>
               <span class="stat-label" data-i18n="auth.statForks">GitHub Forks</span>
             </div>
             <div class="stat-card">
-              <span class="stat-value mono" id="stat-release">v2.08</span>
+              <span class="stat-value mono" id="stat-release">v2.14</span>
               <span class="stat-label" data-i18n="auth.statRelease">当前稳定版</span>
             </div>
             <div class="stat-card">
