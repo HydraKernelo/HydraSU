@@ -2,6 +2,15 @@
 
 All notable changes to HydraSU are documented in this file.
 
+## v2.14 (versionCode: 40214) — 2026-12-26
+
+### Added & Changed
+- **Scenario-Based Stealth Presets (`HydraScenarioCard.kt`)**: Added three reversible presets (`Banking and Payment`, `Competitive Gaming`, `Balanced Daily`) in `HydraFeatureScreen` that coordinate kernel `uname`/`pathhide`, `SUSFS` (`hideMounts`, `avcSpoof`, `syncProps`, `autoAdapt`), and automatic `umountModules = true` isolation for detected installed target apps without revoking already-granted root apps, with automatic pre-apply snapshot and one-tap rollback.
+- **Hydra Complete Config Backup & Migration (`BackupRestore.kt`)**: Added SHA-256-verified `hydrasu-config-bundle-v1` (`.tar.gz`) export and restore covering `/data/adb/hydra/` configs (excluding large `.img`/`.bin`/`.bak` files, optional console `token` toggle) and `/data/adb/ksu/profile/templates/`, with path-traversal rejection, manifest verification via `SuFile`, and immediate kernel/SUSFS live reload.
+- **Dual Console Alignment (`ParasiteService.kt` + `Standalone Console v3.5`)**: Unified `/api/rescue`, `/api/rescue/backup`, and `/api/rescue/log` routes across Parasite Workbench and Standalone Console (`HydraSU_Standalone_Console_v3.5.zip`), added a compact Rescue Shield status card in `www/a/app.js`, and bumped `window.hydra` version to `2.14`.
+- **CI Pipeline Hardening (`.github/workflows/ksud.yml`)**: Added `continue-on-error: ${{ inputs.os == 'macos-latest' }}` inside `ksud.yml` so transient macOS desktop runner queues or cancellations do not block Android/LKM/Manager CI runs.
+- **Official GitHub Release `v2.14` & Extended Regression Checks**: Added matching EN/`zh-rCN` strings, extended `scripts/regression_check.py` with live `/rescue` and `/rescue/log` CGI tests plus `v2.14` contract assertions, re-signed the release APK with the official `xxksu.keystore` (`size: 0x307`), bundled all 16 GKI KMI `.ko` modules into `HydraSU_v2.14_LKM_all_kmi.zip`, and published official GitHub Release `v2.14`.
+
 ## v2.13 (versionCode: 40213) — 2026-12-19
 
 ### Added & Changed
