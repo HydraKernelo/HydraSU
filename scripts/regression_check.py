@@ -2,8 +2,8 @@
 """HydraSU local regression verification suite (Phase 6 / v2.12+).
 
 Covers:
-1. Standalone Console v3.4 archive layout, LF endings, and `sh -n` syntax checks.
-2. Live simulated CGI router smoke tests (ping, 403 auth reject, /status, /modules, /modweb shim).
+1. Standalone Console v3.5 archive layout, LF endings, and `sh -n` syntax checks.
+2. Live simulated CGI router smoke tests (ping, 403 auth reject, /status, /modules, /modweb shim, /rescue, /rescue/log).
 3. Community Demo Module script syntax and manifest checks.
 4. ELF64 `.kpm.info` positive & malformed negative boundary tests matching `userspace/ksud/src/kpm.rs`.
 5. Manager EN/zh-rCN XML string parity, placeholder consistency, and `notify_release.py` compile check.
@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-STANDALONE_ZIP = REPO_ROOT / "manager" / "app" / "src" / "main" / "assets" / "modules" / "HydraSU_Standalone_Console_v3.4.zip"
+STANDALONE_ZIP = REPO_ROOT / "manager" / "app" / "src" / "main" / "assets" / "modules" / "HydraSU_Standalone_Console_v3.5.zip"
 DEMO_MODULE_DIR = REPO_ROOT / "community" / "demo-module"
 RES_DIR = REPO_ROOT / "manager" / "app" / "src" / "main" / "res"
 SRC_DIR = REPO_ROOT / "manager" / "app" / "src" / "main" / "java" / "com" / "rifsxd" / "ksunext"
@@ -77,7 +77,7 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
             assert req in names, f"Standalone zip missing required entry: {req}"
 
         prop_text = zf.read("module.prop").decode("utf-8")
-        assert "version=v3.4" in prop_text, f"Expected version=v3.4 in module.prop, got:\n{prop_text}"
+        assert "version=v3.5" in prop_text, f"Expected version=v3.5 in module.prop, got:\n{prop_text}"
 
         with tempfile.TemporaryDirectory(prefix="hydra_reg_") as td:
             tmp_dir = Path(td)
@@ -97,6 +97,10 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
             token = "deadbeef0123456789abcdef01234567"
             (hydra_dir / "token").write_text(token + "\n", encoding="utf-8")
             (hydra_dir / "allow_uids").write_text("10123\n", encoding="utf-8")
+            rescue_dir = hydra_dir / "rescue"
+            rescue_dir.mkdir(parents=True, exist_ok=True)
+            (rescue_dir / "last_rescue.log").write_text("rescue test ok\n", encoding="utf-8")
+            (rescue_dir / "config.json").write_text('{"mode":"voldown_6x"}\n', encoding="utf-8")
             (con_www / "app.html").write_text("<html><head></head><body>Console</body></html>", encoding="utf-8")
             (mods_dir / "demo_mod" / "module.prop").write_text(
                 "id=demo_mod\nname=Demo Module\nversion=v1.0\nauthor=HydraSU\ndescription=Test WebUI\n",
@@ -143,7 +147,7 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
 
             # 1. ping=1
             st, _, body = invoke_cgi("GET", query_string="ping=1")
-            assert st == 200 and "pong v3.4" in body, f"ping failed: st={st}, body={body!r}"
+            assert st == 200 and "pong v3.5" in body, f"ping failed: st={st}, body={body!r}"
 
             # 2. Invalid token -> 403
             st, _, body = invoke_cgi("GET", query_string="u=invalidtoken&api=/status")
@@ -167,7 +171,19 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
             for marker in ("window.__7K_BASE__", "window.__7K_MODULE__", "window.hydra", "/a/modbridge.js"):
                 assert marker in body, f"/modweb HTML missing shim marker {marker}: {body!r}"
 
-    print("[PASS] Standalone Console v3.4 syntax & live CGI smoke tests passed")
+            # 6. Valid /rescue status fallback JSON
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/rescue")
+            assert st == 200, f"/api/rescue failed: st={st}, body={body!r}"
+            rescue_obj = json.loads(body)
+            assert rescue_obj["ok"] is True and rescue_obj["has_log"] is True and rescue_obj["config_present"] is True
+
+            # 7. Valid /rescue/log
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/rescue/log")
+            assert st == 200, f"/api/rescue/log failed: st={st}, body={body!r}"
+            log_obj = json.loads(body)
+            assert log_obj["ok"] is True and "rescue test ok" in log_obj["log"]
+
+    print("[PASS] Standalone Console v3.5 syntax & live CGI smoke tests passed")
 
 
 def check_demo_module(sh_bin: str) -> None:
@@ -358,6 +374,26 @@ def check_v213_rescue_shield() -> None:
     print("[PASS] v2.13 Hydra Rescue Shield kernel/ksud/UI contract checks passed")
 
 
+def check_v214_features() -> None:
+    scenario_kt = SRC_DIR / "ui" / "screen" / "HydraScenarioCard.kt"
+    assert scenario_kt.is_file(), "Missing HydraScenarioCard.kt"
+    feat_kt = (SRC_DIR / "ui" / "screen" / "HydraFeatureScreen.kt").read_text(encoding="utf-8")
+    assert "HydraScenarioStealthCard(" in feat_kt, "HydraFeatureScreen must wire HydraScenarioStealthCard"
+
+    backup_kt = (SRC_DIR / "ui" / "screen" / "BackupRestore.kt").read_text(encoding="utf-8")
+    for token in ("backupHydraConfigToUri", "restoreHydraConfigFromUri", "hydrasu-config-bundle-v1", "SHA-256"):
+        assert token in backup_kt, f"BackupRestore.kt missing {token}"
+    assert "! -name 'token'" in backup_kt, "BackupRestore.kt must exclude token safely with ! -name 'token'"
+
+    parasite_kt = (SRC_DIR / "ParasiteService.kt").read_text(encoding="utf-8")
+    for route in ('"/api/rescue"', '"/api/rescue/backup"', '"/api/rescue/log"'):
+        assert route in parasite_kt, f"ParasiteService.kt missing {route}"
+
+    ksud_yml = (REPO_ROOT / ".github" / "workflows" / "ksud.yml").read_text(encoding="utf-8")
+    assert "continue-on-error: ${{ inputs.os == 'macos-latest' }}" in ksud_yml, "ksud.yml missing macOS continue-on-error"
+    print("[PASS] v2.14 scenario presets, config bundle, dual console & CI hardening checks passed")
+
+
 def main() -> int:
     sh_bin = find_sh()
     check_standalone_archive_and_cgi(sh_bin)
@@ -365,6 +401,7 @@ def main() -> int:
     check_kpm_elf64_contract()
     check_i18n_and_scripts()
     check_v213_rescue_shield()
+    check_v214_features()
     print("\nALL HYDRASU REGRESSION CHECKS PASSED")
     return 0
 

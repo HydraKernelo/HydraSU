@@ -268,6 +268,9 @@ class ParasiteService : Service() {
                 method == "GET" && path == "/api/modules" -> apiModulesV3()
                 method == "GET" && path == "/api/app/profile" -> apiProfileGet(query)
                 method == "GET" && path == "/api/sulog" -> apiSulog(query)
+                method == "GET" && path == "/api/rescue" -> apiRescueStatus()
+                method == "GET" && path == "/api/rescue/log" -> apiRescueLog()
+                method == "POST" && path == "/api/rescue/backup" -> apiRescueBackup()
                 method == "POST" && path == "/api/app/root" -> apiAppRoot(body)
                 method == "POST" && path == "/api/app/profile" -> apiProfileSet(body)
                 method == "POST" && path == "/api/module/toggle" -> apiModuleToggle(body)
@@ -686,7 +689,7 @@ class ParasiteService : Service() {
             .put("moduleDir", modDir)
             .toString()
         val hydraJson = JSONObject()
-            .put("version", "2.11")
+            .put("version", "2.14")
             .put("mode", "parasite")
             .put("stealth", true)
             .toString()
@@ -791,6 +794,56 @@ class ParasiteService : Service() {
         if (code.length < 4) return json("""{"ok":false,"error":"密令至少 4 位数字"}""")
         val r = Shell.cmd("mkdir -p /data/adb/hydra && echo '$code' > /data/adb/hydra/stealth_code").exec()
         return json(JSONObject().put("ok", r.code == 0).put("message", "已保存").toString())
+    }
+
+    // ───────── 救砖护盾 ─────────
+    private fun apiRescueStatus(): Triple<Int, String, ByteArray> {
+        val r = Shell.cmd("/data/adb/ksu/bin/ksud rescue status --json 2>/dev/null").exec()
+        val raw = r.out.joinToString("\n").trim()
+        if (r.code == 0 && raw.startsWith("{")) {
+            return try {
+                val obj = JSONObject(raw)
+                json(obj.put("ok", true).toString())
+            } catch (_: Exception) {
+                json("""{"ok":false,"available":false,"error":"invalid rescue status json"}""")
+            }
+        }
+        val hasLog = Shell.cmd("[ -s /data/adb/hydra/rescue/last_rescue.log ] && echo 1 || echo 0").exec().out.joinToString("").trim() == "1"
+        val hasCfg = Shell.cmd("[ -s /data/adb/hydra/rescue/config.json ] && echo 1 || echo 0").exec().out.joinToString("").trim() == "1"
+        return json(
+            JSONObject()
+                .put("ok", true)
+                .put("available", false)
+                .put("active_slot", "unknown")
+                .put("rescue_dir", "/data/adb/hydra/rescue")
+                .put("has_log", hasLog)
+                .put("config_present", hasCfg)
+                .toString()
+        )
+    }
+
+    private fun apiRescueBackup(): Triple<Int, String, ByteArray> {
+        val r = Shell.cmd("/data/adb/ksu/bin/ksud rescue backup-slots 2>&1").exec()
+        return json(
+            JSONObject()
+                .put("ok", r.code == 0)
+                .put("out", r.out.joinToString("\n"))
+                .put("err", r.err.joinToString("\n"))
+                .toString()
+        )
+    }
+
+    private fun apiRescueLog(): Triple<Int, String, ByteArray> {
+        val logOut = Shell.cmd("tail -n 200 /data/adb/hydra/rescue/last_rescue.log 2>/dev/null").exec().out.joinToString("\n")
+        val cfgOut = Shell.cmd("cat /data/adb/hydra/rescue/config.json 2>/dev/null").exec().out.joinToString("\n").trim()
+        val j = JSONObject()
+            .put("ok", true)
+            .put("log", logOut)
+            .put("has_config", cfgOut.isNotEmpty())
+        if (cfgOut.startsWith("{")) {
+            try { j.put("config", JSONObject(cfgOut)) } catch (_: Exception) {}
+        }
+        return json(j.toString())
     }
 
     // ───────── 兼容旧端点 ─────────

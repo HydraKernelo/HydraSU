@@ -611,5 +611,35 @@
     <string name="hydra_rescue_flash_card_hint">On boot hang (first or second screen), press Volume Down 6 times within 8 seconds to auto-restore stock image.</string>
     <string name="hydra_settings_entry_title">Hydra Feature Center</string>
     <string name="hydra_settings_entry_desc">Stealth diagnostics, instant uname/pathhide, parasite console, and Rescue Shield live in the Hydra tab.</string>
+    <string name="hydra_scenario_title">Scenario Stealth Presets</string>
+    <string name="hydra_scenario_desc">One-tap coordinated kernel, SUSFS, and app-profile isolation with rollback snapshot.</string>
+    <string name="hydra_scenario_badge_none">Custom</string>
+    <string name="hydra_scenario_badge_banking">Banking</string>
+    <string name="hydra_scenario_badge_gaming">Gaming</string>
+    <string name="hydra_scenario_badge_daily">Daily</string>
+    <string name="hydra_scenario_banking_title">Banking and Payment</string>
+    <string name="hydra_scenario_banking_desc">Enable uname/pathhide and SUSFS isolation, and unmount modules for detected finance apps.</string>
+    <string name="hydra_scenario_gaming_title">Competitive Gaming</string>
+    <string name="hydra_scenario_gaming_desc">Enable pathhide and SUSFS spoof rules, and unmount modules for detected games.</string>
+    <string name="hydra_scenario_daily_title">Balanced Daily</string>
+    <string name="hydra_scenario_daily_desc">Low-overhead baseline keeping mount hiding and auto-adapt enabled.</string>
+    <string name="hydra_scenario_detected_count">Detected installed apps: %1$d</string>
+    <string name="hydra_scenario_apply">Apply</string>
+    <string name="hydra_scenario_reapply">Re-apply</string>
+    <string name="hydra_scenario_applied_apps">Scenario applied to %1$d apps</string>
+    <string name="hydra_scenario_applied_daily">Balanced daily preset applied</string>
+    <string name="hydra_scenario_apply_fail">Failed to apply scenario preset</string>
+    <string name="hydra_scenario_rollback_btn">Rollback Previous Snapshot</string>
+    <string name="hydra_scenario_rollback_ok">Snapshot restored (%1$d app profiles reverted)</string>
+    <string name="hydra_backup_include_token_title">Include console token in bundle</string>
+    <string name="hydra_backup_include_token_desc">Keep off when sharing config backups across devices.</string>
+    <string name="hydra_backup_export_title">Export HydraSU Config Bundle</string>
+    <string name="hydra_backup_export_desc">Saves stealth switches, SUSFS rules, Rescue Shield config, and profile templates with SHA-256 manifest.</string>
+    <string name="hydra_backup_restore_title">Restore HydraSU Config Bundle</string>
+    <string name="hydra_backup_restore_desc">Verifies SHA-256 manifest before restoring and reloads kernel settings immediately.</string>
+    <string name="hydra_backup_export_ok">Exported %1$d config files</string>
+    <string name="hydra_backup_export_fail">Config bundle export failed</string>
+    <string name="hydra_backup_restore_ok">Restored %1$d verified config files</string>
+    <string name="hydra_backup_restore_fail">Config bundle verification or restore failed</string>
 </resources>
 <!-- HydraSU build marker -->

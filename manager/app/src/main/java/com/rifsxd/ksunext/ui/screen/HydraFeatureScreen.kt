@@ -149,6 +149,11 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                         onOpenAudit = { showAuditDialog = true }
                     )
 
+                    HydraScenarioStealthCard(
+                        refreshTick = stealthRefreshTick,
+                        onStateChanged = { stealthRefreshTick++ },
+                    )
+
                     HydraKernelStealthCard(
                         stealthRefreshTick = stealthRefreshTick,
                         onStealthStateChanged = { stealthRefreshTick++ },
