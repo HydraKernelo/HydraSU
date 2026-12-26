@@ -4,7 +4,7 @@
 
 [官方网站](https://hydrasu.bot.cd/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
 
-> 当前正式 Release 与主线版本：`v2.14`（`versionCode: 40214`，分支 `dev`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
+> 当前正式 Release 与主线版本：`v2.15`（`versionCode: 40215`，分支 `dev`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
 
 [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [模块适配指南](community/hydra-module-guide.md) · [发布通知接入](docs/NOTIFY_SETUP.md)
 
@@ -74,7 +74,7 @@
 3. 重启后打开管理器，确认主页显示正常版本与运行状态。
 
 ### 从旧版升级（重要）
-- 从 `v2.06` 或更早版本升级到 `v2.14` 时，覆盖安装新版 APK 后，**必须在管理器「主页 → 更新 / 安装 → 直接安装」重新刷入新版 LKM 并重启一次**，才能激活 0 秒原生 `hydra_uname`、`hydra_pathhide` 与 `Hydra Rescue Shield` 内核驱动能力。
+- 从 `v2.06` 或更早版本升级到 `v2.15` 时，覆盖安装新版 APK 后，**必须在管理器「主页 → 更新 / 安装 → 直接安装」重新刷入新版 LKM 并重启一次**，才能激活 0 秒原生 `hydra_uname`、`hydra_pathhide`、`Hydra Rescue Shield` 与 `SUSFS` 防冲突保护能力。
 - **`v2.06` 及以上版本已彻底移除对 `SELinux Fix` 模块的依赖**，升级后无需安装或保留旧版修复模块。
 
 ---
@@ -128,6 +128,7 @@ git checkout dev
 4. **`v2.12`（已完成）**：全量中英文双语国际化、模块刷前安全预检与内置 3 套隔离预设模板、`scripts/regression_check.py` 自动化回归套件、官方静态社区规则/设备矩阵源，以及 Telegram / NapCatQQ 发版通知流水线。
 5. **`v2.13`（已完成）**：**A/B 双槽原厂备份与自动救砖护盾（Hydra Rescue Shield）**——修补镜像时自动备份 A/B 双槽纯净原厂 `boot` / `init_boot`（内置防脏镜像覆盖校验并同步导出 PC Fastboot 一键救砖脚本）；卡第一屏末段或第二屏开机动画时 8 秒内连按 6 次音量下自动校验回刷原厂镜像并禁用全部模块重启（3–5 次保持为常规安全模式）；支持可选开启连续 3 次启动失败无按键自动救砖与 A/B 槽位兜底回切；同步修复「设置」页回退栈卡住与异步读取稳定性，补全 65 条简体中文词条并接入 Telegram 群/频道双端发版通知。
 6. **`v2.14`（已完成）**：**场景化隐匿预设、完整配置包迁移、双端控制台 `v3.5` 与正式发版**——新增金融支付 / 竞技游戏 / 日常均衡一键隐匿预设（自动识别已安装目标应用，不撤销已授权 Root，应用前保存可回滚快照）；在备份与恢复页新增 SHA-256 校验的 HydraSU 完整配置包导出与恢复（可选包含控制台密钥并即时重载内核配置）；寄生工作台与独立控制台 `v3.5` 统一新增救砖状态、双槽备份与日志接口；CI 流水线对 `macos-latest` 增加容错隔离；发布官方 `0x307` 签名 Release `v2.14` 并同步官网与更新检测。
+7. **`v2.15`（已完成）**：**特色功能页 4 分类重构、SUSFS 加载与软重启卡死修复**——`Hydra` 专页按 **隐匿防护 / 控制与外观 / 救砖与备份 / 扩展与社区** 分类并修复空密钥地址、开关背景及窄屏按钮挤压；内核 `pathhide.c` 补充 `__nocfi` 与 `susfs_guard_lkm` 防冲突保护，`ksud susfs load` 改用内核辅助符号解析并避免与内置 `avc_spoof` 重复挂载 `slow_avc_audit`；分离软重启专属 `post-fs-data` 流程并增加 `sys.boot_completed` 90 秒超时，管理器改用 `nohup` 后台脱离执行并将全部重启调用移出主线程。
 
 ---
 

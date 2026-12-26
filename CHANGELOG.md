@@ -2,6 +2,21 @@
 
 All notable changes to HydraSU are documented in this file.
 
+## v2.15 (versionCode: 40215) — 2026-12-26
+
+### Fixed & Changed
+- **Fixed SUSFS LKM Load Freeze (`pathhide.c` + `susfsd.rs` + `Settings.kt` + `KsuCli.kt`)**:
+  - Marked all four `pathhide.c` syscall handlers `__nocfi` and added `pathhide_susfs_lkm_active()` to skip patching `sys_call_table` while `susfs_guard_lkm` is active.
+  - Disarmed `FeatureId::HydraPathhide` before loading `susfs_guard_lkm.ko`, switched `susfsd.rs` to kernel-assisted symbol lookup (`ksucalls::lookup_symbols`) on UAPI >= 6 with `/proc/kallsyms` fallback, and skipped SUSFS `avc_spoof` when built-in KernelSU `FeatureId::AvcSpoof` (`10003`) is already active.
+  - Dismissed `SusfsLoadBottomSheet` before opening the KMI picker dialog, added 25s bounded timeout and detailed error reporting, and fixed root shell leaks in `isSusfsGuardLkmLoaded()` and `getSusfsAutoLoadEnabled()`.
+- **Fixed Soft-Reboot Freeze (`init_event.rs` + `soft_reboot.rs` + `KsuCli.kt` + `Home.kt`)**:
+  - Added `on_post_fs_data_soft_reboot()` skipping rescue boot-failure counting, bootlog capture, driver autoload, and stealth/KPM boot replay during emulated soft reboot.
+  - Resolved `/system/bin/stop` and `/system/bin/start` and added a 90s timeout to `rp.wait("sys.boot_completed", ...)`.
+  - Detached `soft-reboot` via `nohup` in `KsuCli.kt`, moved all `reboot(...)` calls onto `Dispatchers.IO` (`Home.kt`, `Module.kt`, `BackupRestore.kt`), and separated `reboot_soft` from `reboot_userspace`.
+- **Categorized Hydra Feature Center & UI Fixes (`HydraFeatureScreen.kt` + `HydraRescueCard.kt` + `HydraCommunityExt.kt`)**:
+  - Organized `HydraFeatureScreen` into 4 neutral monochrome categories (`Stealth`, `Control`, `Rescue`, `Extensions`) with a direct Backup & Restore shortcut card.
+  - Fixed blank-token URL copying/opening via `ensureHydraToken()`, transparent switch styling and optimistic updates with busy guard in `HydraRescueCard`, and equal-width ellipsized preset action buttons in `HydraCommunityExt`.
+
 ## v2.14 (versionCode: 40214) — 2026-12-26
 
 ### Added & Changed
