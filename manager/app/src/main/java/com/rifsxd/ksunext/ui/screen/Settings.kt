@@ -626,20 +626,27 @@ private fun SecurityCard(
     val startSusfsLoad: (String?) -> Unit = { selectedKmi ->
         susfsLoadInProgress = true
         scope.launch {
-            val loaded = withContext(Dispatchers.IO) {
-                runCatching { loadSusfsGuardLkm(selectedKmi) }.getOrDefault(false)
+            val (loaded, detail) = try {
+                withContext(Dispatchers.IO) {
+                    runCatching { loadSusfsGuardLkmWithDetail(selectedKmi) }
+                        .getOrElse { false to (it.message ?: "error") }
+                }
+            } finally {
+                susfsLoadInProgress = false
             }
-            susfsLoadInProgress = false
             if (loaded) {
                 susfsAlreadySupported = true
                 susfsGuardLkmLoaded = true
             }
             showSusfsLoadSheet = false
-            Toast.makeText(
-                context,
-                if (loaded) R.string.susfs_load_success else R.string.susfs_load_failed,
-                Toast.LENGTH_LONG
-            ).show()
+            val msg = if (loaded) {
+                context.getString(R.string.susfs_load_success)
+            } else if (detail.isNotBlank()) {
+                context.getString(R.string.susfs_load_failed) + ": " + detail.lines().lastOrNull().orEmpty().take(120)
+            } else {
+                context.getString(R.string.susfs_load_failed)
+            }
+            Toast.makeText(context, msg, Toast.LENGTH_LONG).show()
         }
     }
     val selectSusfsKmiDialog = rememberSelectKmiDialog { selectedKmi ->
@@ -794,6 +801,7 @@ private fun SecurityCard(
                     val kmi = runCatching { getCurrentKmi().trim() }.getOrDefault("")
                     if (kmi.isBlank()) {
                         susfsLoadInProgress = false
+                        showSusfsLoadSheet = false
                         selectSusfsKmiDialog.show()
                     } else {
                         startSusfsLoad(null)

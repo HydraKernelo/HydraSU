@@ -21,6 +21,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rifsxd.ksunext.BuildConfig
 import com.rifsxd.ksunext.Natives
@@ -231,24 +232,42 @@ internal fun HydraCommunityPresetsCard(
                 horizontalArrangement = Arrangement.spacedBy(8.dp)
             ) {
                 LiquidButton(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     onClick = {
                         scope.launch {
                             val json = exportSanitizedStealthJson()
                             copyToClipboard("hydrasu_preset", json, context.getString(R.string.hydra_comm_exported_toast))
                         }
                     }
-                ) { Text(stringResource(R.string.hydra_comm_export_btn)) }
+                ) {
+                    Text(
+                        text = stringResource(R.string.hydra_comm_export_btn),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 LiquidTonalButton(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     onClick = {
                         val cb = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
                         val clip = cb.primaryClip?.getItemAt(0)?.text?.toString()?.trim().orEmpty()
                         if (clip.startsWith("{")) importInput = clip
                         showImportDialog = true
                     }
-                ) { Text(stringResource(R.string.hydra_comm_import_btn)) }
+                ) {
+                    Text(
+                        text = stringResource(R.string.hydra_comm_import_btn),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
 
                 LiquidTonalButton(
+                    modifier = Modifier.weight(1f),
+                    contentPadding = PaddingValues(horizontal = 8.dp, vertical = 10.dp),
                     onClick = {
                         scope.launch {
                             val snap = loadStealthBackupSnapshot()
@@ -265,7 +284,13 @@ internal fun HydraCommunityPresetsCard(
                             }
                         }
                     }
-                ) { Text(stringResource(R.string.hydra_comm_rollback_btn)) }
+                ) {
+                    Text(
+                        text = stringResource(R.string.hydra_comm_rollback_btn),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
 
             LiquidTonalButton(

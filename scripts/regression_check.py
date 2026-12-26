@@ -394,6 +394,36 @@ def check_v214_features() -> None:
     print("[PASS] v2.14 scenario presets, config bundle, dual console & CI hardening checks passed")
 
 
+def check_v215_fixes() -> None:
+    feat_kt = (SRC_DIR / "ui" / "screen" / "HydraFeatureScreen.kt").read_text(encoding="utf-8")
+    for token in ("enum class HydraCategory", "HydraCategory.STEALTH", "HydraCategory.CONTROL", "HydraCategory.RESCUE", "HydraCategory.EXT", "ensureHydraToken()"):
+        assert token in feat_kt, f"HydraFeatureScreen.kt missing {token}"
+
+    rescue_kt = (SRC_DIR / "ui" / "screen" / "HydraRescueCard.kt").read_text(encoding="utf-8")
+    assert rescue_kt.count("containerColor = Color.Transparent") >= 2, "HydraRescueCard SwitchItems must use transparent containerColor"
+
+    pathhide_c = (REPO_ROOT / "kernel" / "feature" / "pathhide.c").read_text(encoding="utf-8")
+    assert pathhide_c.count("static long __nocfi hydra_") == 4, "pathhide.c must mark all 4 handlers __nocfi"
+    assert "susfs_guard_lkm" in pathhide_c, "pathhide.c must guard against susfs_guard_lkm collision"
+
+    susfsd_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "susfsd.rs").read_text(encoding="utf-8")
+    for token in ("ksucalls::lookup_symbols", "FeatureId::HydraPathhide", "FeatureId::AvcSpoof"):
+        assert token in susfsd_rs, f"susfsd.rs missing {token}"
+
+    init_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "init_event.rs").read_text(encoding="utf-8")
+    assert "pub fn on_post_fs_data_soft_reboot()" in init_rs
+    soft_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "soft_reboot.rs").read_text(encoding="utf-8")
+    assert "on_post_fs_data_soft_reboot()" in soft_rs
+
+    settings_kt = (SRC_DIR / "ui" / "screen" / "Settings.kt").read_text(encoding="utf-8")
+    assert "showSusfsLoadSheet = false\n                        selectSusfsKmiDialog.show()" in settings_kt
+
+    ksu_cli = (SRC_DIR / "ui" / "util" / "KsuCli.kt").read_text(encoding="utf-8")
+    assert "withNewRootShell(globalMnt = true)" in ksu_cli
+    assert "nohup" in ksu_cli and "soft-reboot" in ksu_cli
+    print("[PASS] v2.15 categorized UI, SUSFS load freeze & soft-reboot hang checks passed")
+
+
 def main() -> int:
     sh_bin = find_sh()
     check_standalone_archive_and_cgi(sh_bin)
@@ -402,6 +432,7 @@ def main() -> int:
     check_i18n_and_scripts()
     check_v213_rescue_shield()
     check_v214_features()
+    check_v215_fixes()
     print("\nALL HYDRASU REGRESSION CHECKS PASSED")
     return 0
 

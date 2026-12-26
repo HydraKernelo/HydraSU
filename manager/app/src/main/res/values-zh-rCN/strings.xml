@@ -642,4 +642,12 @@
   <string name="hydra_backup_export_fail">导出配置包失败</string>
   <string name="hydra_backup_restore_ok">已校验并恢复 %1$d 项配置文件</string>
   <string name="hydra_backup_restore_fail">配置包校验或恢复失败</string>
+  <string name="hydra_cat_stealth">隐匿防护</string>
+  <string name="hydra_cat_control">控制与外观</string>
+  <string name="hydra_cat_rescue">救砖与备份</string>
+  <string name="hydra_cat_ext">扩展与社区</string>
+  <string name="hydra_rescue_backup_link_title">完整配置包备份与恢复</string>
+  <string name="hydra_rescue_backup_link_desc">导出或恢复隐匿开关、SUSFS 规则、救砖配置与模板，附带 SHA-256 清单校验。</string>
+  <string name="hydra_rescue_backup_link_btn">打开备份与恢复</string>
+  <string name="reboot_soft">软重启（模拟）</string>
 </resources>

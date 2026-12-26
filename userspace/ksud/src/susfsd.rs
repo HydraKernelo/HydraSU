@@ -1,8 +1,10 @@
 use std::ffi::{CStr, CString};
 use std::fs;
 use std::path::Path;
+use crate::feature_id::FeatureId;
+use crate::ksucalls;
 use anyhow::{Context, Result, anyhow, ensure};
-use libc::{syscall, SYS_reboot, c_char};
+use libc::{SYS_reboot, c_char, syscall};
 use log::{info, warn};
 
 // Constants from kernel/susfs/susfs_abi.h
@@ -239,8 +241,29 @@ pub fn load(kmi: Option<&str>) -> Result<()> {
         .with_context(|| format!("Failed to load SUSFS guard asset {asset_name}"))?;
     let params = CString::new("").expect("empty module parameters are valid");
 
+    // Avoid cross-LKM sys_call_table hook chaining with kernelsu.ko pathhide
+    if let Ok(feat) = ksucalls::get_feature(FeatureId::HydraPathhide as u32)
+        && feat.supported
+        && feat.value != 0
+    {
+        info!("Disarming hydra_pathhide before loading SUSFS guard LKM to prevent syscall-table collision");
+        let _ = ksucalls::set_feature(FeatureId::HydraPathhide as u32, 0);
+    }
+
     info!("Loading SUSFS guard LKM for KMI {kmi}");
-    ksuinit::load_module(&module_data, &params).context("Failed to load SUSFS guard LKM")?;
+    // Match debug.rs::insmod(): prefer kernel-assisted symbol resolution on UAPI >= 6
+    const LOOKUP_SYMBOL_UAPI_VERSION: u32 = 6;
+    if ksucalls::get_info().uapi_version >= LOOKUP_SYMBOL_UAPI_VERSION {
+        ksuinit::load_module_with_resolver(&module_data, &params, |names| {
+            ksucalls::lookup_symbols(names).or_else(|e| {
+                warn!("kernel symbol lookup failed: {e:#}, falling back to /proc/kallsyms");
+                ksuinit::resolve_kallsyms(names)
+            })
+        })
+    } else {
+        ksuinit::load_module(&module_data, &params)
+    }
+    .context("Failed to load SUSFS guard LKM")?;
     println!("Loaded SUSFS guard LKM for KMI {kmi}");
     if let Err(error) = apply_saved_stealth(false) {
         warn!("Failed to apply saved SUSFS stealth settings after load: {error:#}");
@@ -700,7 +723,12 @@ pub fn apply_saved_stealth(strict: bool) -> Result<()> {
         }
     }
     if let Some(v) = read_cfg(CFG_AVC_SPOOF).filter(|s| !s.is_empty()) {
-        if let Err(e) = send_bool_cmd(CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING, v == "1") {
+        let builtin_avc_active = v == "1"
+            && ksucalls::get_feature(FeatureId::AvcSpoof as u32)
+                .is_ok_and(|feat| feat.supported && feat.value != 0);
+        if builtin_avc_active {
+            info!("Skipping SUSFS avc_spoof because built-in KernelSU avc_spoof is already active");
+        } else if let Err(e) = send_bool_cmd(CMD_SUSFS_ENABLE_AVC_LOG_SPOOFING, v == "1") {
             if strict { return Err(e); }
             warn!("SUSFS avc_spoof apply failed: {e:#}");
         } else {

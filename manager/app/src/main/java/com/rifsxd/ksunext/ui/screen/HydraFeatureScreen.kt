@@ -6,7 +6,9 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -23,9 +25,11 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.annotation.RootGraph
+import com.ramcosta.composedestinations.generated.destinations.BackupRestoreScreenDestination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.ParasiteService
@@ -61,6 +65,16 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
+private enum class HydraCategory(
+    val labelRes: Int,
+    val icon: androidx.compose.ui.graphics.vector.ImageVector,
+) {
+    STEALTH(R.string.hydra_cat_stealth, Icons.Outlined.Shield),
+    CONTROL(R.string.hydra_cat_control, Icons.Outlined.Tune),
+    RESCUE(R.string.hydra_cat_rescue, Icons.Outlined.HealthAndSafety),
+    EXT(R.string.hydra_cat_ext, Icons.Outlined.Extension),
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Destination<RootGraph>
 @Composable
@@ -93,6 +107,7 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
     var showQuietDialog by remember { mutableStateOf(false) }
     var showAuditDialog by remember { mutableStateOf(false) }
     var showDisguiseDialog by remember { mutableStateOf(false) }
+    var selectedCategory by rememberSaveable { mutableStateOf(HydraCategory.STEALTH) }
 
     Scaffold(
         containerColor = Color.Transparent,
@@ -139,83 +154,179 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                     .padding(horizontal = 16.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp)
             ) {
-                if (ksuVersion != null) {
-                    HydraStealthHealthCard(
-                        refreshTick = stealthRefreshTick,
-                        onRefresh = { stealthRefreshTick++ },
-                        onOpenDiagnostics = { showStealthDiagnostics = true },
-                        onOpenWizard = { showUltWizard = true },
-                        onOpenQuietMode = { showQuietDialog = true },
-                        onOpenAudit = { showAuditDialog = true }
-                    )
-
-                    HydraScenarioStealthCard(
-                        refreshTick = stealthRefreshTick,
-                        onStateChanged = { stealthRefreshTick++ },
-                    )
-
-                    HydraKernelStealthCard(
-                        stealthRefreshTick = stealthRefreshTick,
-                        onStealthStateChanged = { stealthRefreshTick++ },
-                        onPromptSelinuxFix = { showSelinuxPrompt = true },
-                    )
-
-                    HydraSusfsStealthCard(
-                        stealthRefreshTick = stealthRefreshTick,
-                        onStealthStateChanged = { stealthRefreshTick++ },
-                    )
-
-                    HydraConsoleModeCard(
-                        stealthRefreshTick = stealthRefreshTick,
-                        onStealthStateChanged = { stealthRefreshTick++ },
-                        onOpenUltWizard = { showUltWizard = true },
-                    )
-
-                    HydraRescueShieldCard(
-                        refreshTick = stealthRefreshTick,
-                        onStateChanged = { stealthRefreshTick++ },
-                    )
-                } else {
-                    LiquidGlassCard(
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(22.dp),
-                    ) {
-                        Column(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(20.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp)
+                // Neutral monochrome category switcher
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState()),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    HydraCategory.entries.forEach { cat ->
+                        val selected = selectedCategory == cat
+                        Surface(
+                            modifier = Modifier.clickable { selectedCategory = cat },
+                            shape = RoundedCornerShape(10.dp),
+                            color = if (selected) {
+                                MaterialTheme.colorScheme.onSurface
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f)
+                            },
+                            border = BorderStroke(
+                                width = 1.dp,
+                                color = if (selected) {
+                                    MaterialTheme.colorScheme.onSurface
+                                } else {
+                                    MaterialTheme.colorScheme.outlineVariant
+                                },
+                            ),
                         ) {
-                            Text(
-                                text = stringResource(R.string.hydra_feat_no_lkm_title),
-                                style = MaterialTheme.typography.titleMedium,
-                                fontWeight = FontWeight.SemiBold,
-                            )
-                            Text(
-                                text = stringResource(R.string.hydra_feat_no_lkm_desc),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
+                            Row(
+                                modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            ) {
+                                val fg = if (selected) {
+                                    MaterialTheme.colorScheme.surface
+                                } else {
+                                    MaterialTheme.colorScheme.onSurface
+                                }
+                                Icon(
+                                    imageVector = cat.icon,
+                                    contentDescription = null,
+                                    tint = fg,
+                                    modifier = Modifier.size(16.dp),
+                                )
+                                Text(
+                                    text = stringResource(cat.labelRes),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
+                                    color = fg,
+                                    maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
                         }
                     }
                 }
 
-                HydraAppearanceCard(
-                    stealthRefreshTick = stealthRefreshTick,
-                    onStealthStateChanged = { stealthRefreshTick++ },
-                    onOpenDisguisePicker = { showDisguiseDialog = true },
-                )
+                when (selectedCategory) {
+                    HydraCategory.STEALTH -> {
+                        if (ksuVersion != null) {
+                            HydraStealthHealthCard(
+                                refreshTick = stealthRefreshTick,
+                                onRefresh = { stealthRefreshTick++ },
+                                onOpenDiagnostics = { showStealthDiagnostics = true },
+                                onOpenWizard = { showUltWizard = true },
+                                onOpenQuietMode = { showQuietDialog = true },
+                                onOpenAudit = { showAuditDialog = true }
+                            )
 
-                if (ksuVersion != null) {
-                    HydraCommunityPresetsCard(
-                        onStealthStateChanged = { stealthRefreshTick++ },
-                    )
+                            HydraScenarioStealthCard(
+                                refreshTick = stealthRefreshTick,
+                                onStateChanged = { stealthRefreshTick++ },
+                            )
+
+                            HydraKernelStealthCard(
+                                stealthRefreshTick = stealthRefreshTick,
+                                onStealthStateChanged = { stealthRefreshTick++ },
+                                onPromptSelinuxFix = { showSelinuxPrompt = true },
+                            )
+
+                            HydraSusfsStealthCard(
+                                stealthRefreshTick = stealthRefreshTick,
+                                onStealthStateChanged = { stealthRefreshTick++ },
+                            )
+                        } else {
+                            HydraNoLkmNoticeCard()
+                        }
+                    }
+
+                    HydraCategory.CONTROL -> {
+                        if (ksuVersion != null) {
+                            HydraConsoleModeCard(
+                                stealthRefreshTick = stealthRefreshTick,
+                                onStealthStateChanged = { stealthRefreshTick++ },
+                                onOpenUltWizard = { showUltWizard = true },
+                            )
+                        } else {
+                            HydraNoLkmNoticeCard()
+                        }
+
+                        HydraAppearanceCard(
+                            stealthRefreshTick = stealthRefreshTick,
+                            onStealthStateChanged = { stealthRefreshTick++ },
+                            onOpenDisguisePicker = { showDisguiseDialog = true },
+                        )
+                    }
+
+                    HydraCategory.RESCUE -> {
+                        if (ksuVersion != null) {
+                            HydraRescueShieldCard(
+                                refreshTick = stealthRefreshTick,
+                                onStateChanged = { stealthRefreshTick++ },
+                            )
+                        } else {
+                            HydraNoLkmNoticeCard()
+                        }
+
+                        LiquidGlassCard(
+                            modifier = Modifier.fillMaxWidth(),
+                            shape = RoundedCornerShape(22.dp),
+                        ) {
+                            Column(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(16.dp),
+                                verticalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Backup,
+                                        contentDescription = null,
+                                        tint = MaterialTheme.colorScheme.onSurface,
+                                    )
+                                    Column(
+                                        modifier = Modifier.weight(1f),
+                                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.hydra_rescue_backup_link_title),
+                                            style = MaterialTheme.typography.titleMedium,
+                                            fontWeight = FontWeight.SemiBold,
+                                        )
+                                        Text(
+                                            text = stringResource(R.string.hydra_rescue_backup_link_desc),
+                                            style = MaterialTheme.typography.bodySmall,
+                                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                        )
+                                    }
+                                }
+                                LiquidTonalButton(
+                                    onClick = { navigator.navigate(BackupRestoreScreenDestination) },
+                                    modifier = Modifier.fillMaxWidth(),
+                                ) {
+                                    Text(stringResource(R.string.hydra_rescue_backup_link_btn))
+                                }
+                            }
+                        }
+                    }
+
+                    HydraCategory.EXT -> {
+                        if (ksuVersion != null) {
+                            HydraCommunityPresetsCard(
+                                onStealthStateChanged = { stealthRefreshTick++ },
+                            )
+                        }
+
+                        HydraKpmBetaCard(
+                            stealthRefreshTick = stealthRefreshTick,
+                            onStateChanged = { stealthRefreshTick++ },
+                        )
+                    }
                 }
-
-                HydraKpmBetaCard(
-                    stealthRefreshTick = stealthRefreshTick,
-                    onStateChanged = { stealthRefreshTick++ },
-                )
 
                 Spacer(Modifier)
             }
@@ -271,6 +382,32 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
             onApplied = { stealthRefreshTick++ },
             onDismiss = { showDisguiseDialog = false }
         )
+    }
+}
+
+@Composable
+private fun HydraNoLkmNoticeCard() {
+    LiquidGlassCard(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(22.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(
+                text = stringResource(R.string.hydra_feat_no_lkm_title),
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
+            Text(
+                text = stringResource(R.string.hydra_feat_no_lkm_desc),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
     }
 }
 
@@ -1078,19 +1215,31 @@ private fun HydraConsoleModeCard(
                 ) {
                     LiquidButton(
                         onClick = {
-                            val full = "http://127.0.0.1:38214/" + hydraToken + "/"
-                            val cb = parasiteCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                            cb.setPrimaryClip(ClipData.newPlainText("hydra_url", full))
-                            Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_url_copied), Toast.LENGTH_LONG).show()
+                            scope.launch {
+                                val tk = hydraToken.ifBlank {
+                                    withContext(Dispatchers.IO) { ensureHydraToken() }
+                                }
+                                hydraToken = tk
+                                val full = "http://127.0.0.1:38214/$tk/"
+                                val cb = parasiteCtx.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                                cb.setPrimaryClip(ClipData.newPlainText("hydra_url", full))
+                                Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_url_copied), Toast.LENGTH_LONG).show()
+                            }
                         },
                     ) { Text(stringResource(R.string.hydra_console_copy_btn)) }
                     LiquidTonalButton(
                         onClick = {
-                            try {
-                                val full = "http://127.0.0.1:38214/" + hydraToken + "/"
-                                parasiteCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(full)))
-                            } catch (_: Exception) {
-                                Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_no_browser), Toast.LENGTH_SHORT).show()
+                            scope.launch {
+                                val tk = hydraToken.ifBlank {
+                                    withContext(Dispatchers.IO) { ensureHydraToken() }
+                                }
+                                hydraToken = tk
+                                try {
+                                    val full = "http://127.0.0.1:38214/$tk/"
+                                    parasiteCtx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(full)))
+                                } catch (_: Exception) {
+                                    Toast.makeText(parasiteCtx, parasiteCtx.getString(R.string.hydra_console_no_browser), Toast.LENGTH_SHORT).show()
+                                }
                             }
                         },
                     ) { Text(stringResource(R.string.hydra_console_open_btn)) }

@@ -32,6 +32,14 @@ fn request_fastbootd_reboot() -> bool {
 }
 
 pub fn on_post_fs_data() -> Result<()> {
+    on_post_fs_data_impl(false)
+}
+
+pub fn on_post_fs_data_soft_reboot() -> Result<()> {
+    on_post_fs_data_impl(true)
+}
+
+fn on_post_fs_data_impl(is_soft_reboot: bool) -> Result<()> {
     if let Err(e) = ksucalls::ensure_uapi_version_matched() {
         error!("{e:#}, skip on_post_fs_data");
         return Ok(());
@@ -39,11 +47,13 @@ pub fn on_post_fs_data() -> Result<()> {
 
     ksucalls::report_post_fs_data();
 
-    if ksucalls::check_kernel_fastbootd() && request_fastbootd_reboot() {
+    if !is_soft_reboot && ksucalls::check_kernel_fastbootd() && request_fastbootd_reboot() {
         return Ok(());
     }
 
-    crate::rescue::on_post_fs_data_check();
+    if !is_soft_reboot {
+        crate::rescue::on_post_fs_data_check();
+    }
 
     utils::umask(0);
 
@@ -52,8 +62,10 @@ pub fn on_post_fs_data() -> Result<()> {
         warn!("clear temp configs failed: {e}");
     }
 
-    let _ = catch_bootlog("logcat", &["logcat", "-b", "all"]);
-    let _ = catch_bootlog("dmesg", &["dmesg", "-w", "-r"]);
+    if !is_soft_reboot {
+        let _ = catch_bootlog("logcat", &["logcat", "-b", "all"]);
+        let _ = catch_bootlog("dmesg", &["dmesg", "-w", "-r"]);
+    }
 
     if utils::has_magisk() {
         warn!("Magisk detected, skip post-fs-data!");
@@ -89,11 +101,13 @@ pub fn on_post_fs_data() -> Result<()> {
         return Ok(());
     }
 
-    if let Err(e) = crate::susfsd::load_if_autoload_enabled() {
-        warn!("SUSFS auto-load failed: {e:#}");
+    if !is_soft_reboot {
+        if let Err(e) = crate::susfsd::load_if_autoload_enabled() {
+            warn!("SUSFS auto-load failed: {e:#}");
+        }
+        crate::susfsd::init_stealth_on_boot();
+        crate::kpm::init_kpm_on_boot();
     }
-    crate::susfsd::init_stealth_on_boot();
-    crate::kpm::init_kpm_on_boot();
 
     if let Err(e) = handle_updated_modules() {
         warn!("handle updated modules failed: {e}");

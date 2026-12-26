@@ -541,11 +541,19 @@ fun UpdateCard() {
 }
 
 @Composable
-fun RebootDropdownItem(@StringRes id: Int, reason: String = "") {
+fun RebootDropdownItem(
+    @StringRes id: Int,
+    reason: String = "",
+    onDismiss: () -> Unit = {},
+) {
+    val scope = rememberCoroutineScope()
     DropdownMenuItem(text = {
         Text(stringResource(id))
     }, onClick = {
-        reboot(reason)
+        onDismiss()
+        scope.launch(Dispatchers.IO) {
+            reboot(reason)
+        }
     })
 }
 
@@ -659,19 +667,19 @@ private fun TopBar(
                     DropdownMenu(expanded = showDropdown, onDismissRequest = {
                         showDropdown = false
                     }) {
-                        RebootDropdownItem(id = R.string.reboot)
-                        RebootDropdownItem(id = R.string.reboot_userspace, reason = "soft-reboot")
+                        RebootDropdownItem(id = R.string.reboot, onDismiss = { showDropdown = false })
+                        RebootDropdownItem(id = R.string.reboot_soft, reason = "soft-reboot", onDismiss = { showDropdown = false })
 
                         val pm =
                             LocalContext.current.getSystemService(Context.POWER_SERVICE) as PowerManager?
                         @Suppress("DEPRECATION")
                         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && pm?.isRebootingUserspaceSupported == true) {
-                            RebootDropdownItem(id = R.string.reboot_userspace, reason = "userspace")
+                            RebootDropdownItem(id = R.string.reboot_userspace, reason = "userspace", onDismiss = { showDropdown = false })
                         }
-                        RebootDropdownItem(id = R.string.reboot_recovery, reason = "recovery")
-                        RebootDropdownItem(id = R.string.reboot_bootloader, reason = "bootloader")
-                        RebootDropdownItem(id = R.string.reboot_download, reason = "download")
-                        RebootDropdownItem(id = R.string.reboot_edl, reason = "edl")
+                        RebootDropdownItem(id = R.string.reboot_recovery, reason = "recovery", onDismiss = { showDropdown = false })
+                        RebootDropdownItem(id = R.string.reboot_bootloader, reason = "bootloader", onDismiss = { showDropdown = false })
+                        RebootDropdownItem(id = R.string.reboot_download, reason = "download", onDismiss = { showDropdown = false })
+                        RebootDropdownItem(id = R.string.reboot_edl, reason = "edl", onDismiss = { showDropdown = false })
                     }
                 }
             }

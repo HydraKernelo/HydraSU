@@ -20,7 +20,7 @@ use rustix::{
 
 use crate::{
     assets, defs,
-    init_event::{on_boot_completed, on_post_fs_data, on_services, run_stage},
+    init_event::{on_boot_completed, on_post_fs_data_soft_reboot, on_services, run_stage},
     ksucalls,
     module::ScriptWait,
     utils::{self, switch_mnt_ns},
@@ -139,12 +139,24 @@ fn reset_boot_completed() -> Result<()> {
     Ok(())
 }
 
+fn resolve_sys_bin(abs: &'static str, fallback: &'static str) -> &'static str {
+    if std::path::Path::new(abs).is_file() {
+        abs
+    } else {
+        fallback
+    }
+}
+
 fn wait_for_boot_completed() -> Result<()> {
     sys_prop::init().context("Failed to initialize system property API")?;
     let rp = resetprop();
     info!("waiting for boot complete");
-    rp.wait("sys.boot_completed", Some("0"), None)
+    let completed = rp
+        .wait("sys.boot_completed", Some("0"), Some(Duration::from_secs(90)))
         .context("wait for sys.boot_completed failed")?;
+    if !completed {
+        warn!("timed out waiting for sys.boot_completed after 90s");
+    }
     Ok(())
 }
 
@@ -190,7 +202,8 @@ pub fn soft_reboot() -> Result<()> {
     }
 
     info!("stop");
-    let status = Command::new("stop").status().context("stop failed")?;
+    let stop_bin = resolve_sys_bin("/system/bin/stop", "stop");
+    let status = Command::new(stop_bin).status().context("stop failed")?;
     if !status.success() {
         warn!("stop exited with status: {status}");
     }
@@ -202,10 +215,11 @@ pub fn soft_reboot() -> Result<()> {
     }
     terminate_waitsys(&mut waitsys);
 
-    info!("post-fs-data");
-    on_post_fs_data()?;
+    info!("post-fs-data (soft-reboot)");
+    on_post_fs_data_soft_reboot()?;
     info!("start");
-    let status = Command::new("start").status().context("start failed")?;
+    let start_bin = resolve_sys_bin("/system/bin/start", "start");
+    let status = Command::new(start_bin).status().context("start failed")?;
     if !status.success() {
         warn!("start exited with status: {status}");
     }

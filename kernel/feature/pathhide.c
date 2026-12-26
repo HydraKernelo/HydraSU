@@ -78,7 +78,7 @@ static bool path_is_blocked(const char *p)
 	return false;
 }
 
-static long hydra_openat(const struct pt_regs *regs)
+static long __nocfi hydra_openat(const struct pt_regs *regs)
 {
 	char resolved[PATHHIDE_MAX_PATH_LEN];
 	const char __user *uname = (const char __user *)regs->__PT_PARM2_REG;
@@ -93,7 +93,7 @@ orig:
 	return orig_openat(regs);
 }
 
-static long hydra_faccessat(const struct pt_regs *regs)
+static long __nocfi hydra_faccessat(const struct pt_regs *regs)
 {
 	char resolved[PATHHIDE_MAX_PATH_LEN];
 	const char __user *uname = (const char __user *)regs->__PT_PARM2_REG;
@@ -108,7 +108,7 @@ orig:
 	return orig_faccessat(regs);
 }
 
-static long hydra_newfstatat(const struct pt_regs *regs)
+static long __nocfi hydra_newfstatat(const struct pt_regs *regs)
 {
 	char resolved[PATHHIDE_MAX_PATH_LEN];
 	const char __user *uname = (const char __user *)regs->__PT_PARM2_REG;
@@ -153,7 +153,7 @@ static int pathhide_filter_dirents(char *data, int len, const char *dir)
 	return out;
 }
 
-static long hydra_getdents64(const struct pt_regs *regs)
+static long __nocfi hydra_getdents64(const struct pt_regs *regs)
 {
 	long ret = orig_getdents64(regs);
 	char *snapshot;
@@ -265,6 +265,22 @@ bool ksu_pathhide_is_enabled(void)
 	return READ_ONCE(pathhide_ready);
 }
 
+static bool pathhide_susfs_lkm_active(void)
+{
+	const struct cred *saved = NULL;
+	struct path p;
+	int err;
+
+	if (ksu_cred)
+		saved = override_creds(ksu_cred);
+	err = kern_path("/sys/module/susfs_guard_lkm", 0, &p);
+	if (!err)
+		path_put(&p);
+	if (saved)
+		revert_creds(saved);
+	return err == 0;
+}
+
 void ksu_pathhide_set_enabled(bool enabled)
 {
 	mutex_lock(&pathhide_lock);
@@ -273,6 +289,11 @@ void ksu_pathhide_set_enabled(bool enabled)
 		return;
 	}
 	if (enabled) {
+		if (pathhide_susfs_lkm_active()) {
+			pr_info("pathhide: skipping sys_call_table hook while susfs_guard_lkm is active\n");
+			mutex_unlock(&pathhide_lock);
+			return;
+		}
 		if (READ_ONCE(hide_path_count) == 0)
 			pathhide_set_defaults_locked();
 		pathhide_load_config_locked();

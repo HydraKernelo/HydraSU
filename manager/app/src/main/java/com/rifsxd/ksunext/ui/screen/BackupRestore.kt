@@ -470,7 +470,9 @@ fun BackupRestoreScreen(navigator: DestinationsNavigator) {
                         duration = SnackbarDuration.Long
                     )
                     if (snackRes == SnackbarResult.ActionPerformed) {
-                        reboot(if (softRebootAfterModuleFlash) "soft-reboot" else "")
+                        withContext(Dispatchers.IO) {
+                            reboot(if (softRebootAfterModuleFlash) "soft-reboot" else "")
+                        }
                     }
                 } else {
                     val msg = if (lastRestoreType.value == "hydra_config") {

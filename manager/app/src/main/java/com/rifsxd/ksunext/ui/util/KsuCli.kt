@@ -463,8 +463,18 @@ fun installBoot(
 
 fun reboot(reason: String = "") {
     if (reason == "soft-reboot") {
-        // ksud (userspace)
-        com.rifsxd.ksunext.ui.util.execKsud("soft-reboot", true, true)
+        // Detach soft-reboot so root shell returns immediately before `stop` kills Android
+        val bundled = getKsuDaemonPath()
+        val cmd = """
+            KSUD=/data/adb/ksud
+            [ -x "${'$'}KSUD" ] || KSUD=${bundled.shellQuote()}
+            nohup "${'$'}KSUD" soft-reboot >/dev/null 2>&1 </dev/null &
+        """.trimIndent()
+        runCatching {
+            withNewRootShell(globalMnt = true) {
+                newJob().add(cmd).exec()
+            }
+        }
         return
     }
 
@@ -555,7 +565,7 @@ suspend fun getSupportedKmis(): List<String> = withContext(Dispatchers.IO) {
     out.filter { it.isNotBlank() }.map { it.trim() }
 }
 
-fun loadSusfsGuardLkm(kmi: String? = null): Boolean {
+fun loadSusfsGuardLkmWithDetail(kmi: String? = null): Pair<Boolean, String> {
     val args = buildString {
         append("susfs load")
         if (kmi != null) {
@@ -564,26 +574,52 @@ fun loadSusfsGuardLkm(kmi: String? = null): Boolean {
             append(kmi)
         }
     }
-    return execKsud(args, newShell = true, globalMnt = true)
+    val ksud = getKsuDaemonPath().shellQuote()
+    val cmd = "if command -v timeout >/dev/null 2>&1; then timeout 25 $ksud $args 2>&1; else $ksud $args 2>&1; fi"
+    return runCatching {
+        withNewRootShell(globalMnt = true) {
+            val res = newJob().add(cmd).to(ArrayList<String>(), null).exec()
+            val detail = (res.out + res.err).joinToString("\n").trim()
+            res.isSuccess to detail
+        }
+    }.getOrElse { e ->
+        false to (e.message ?: "exception")
+    }
 }
 
-fun unloadSusfsGuardLkm(): Boolean =
-    execKsud("susfs unload", newShell = true, globalMnt = true)
+fun loadSusfsGuardLkm(kmi: String? = null): Boolean = loadSusfsGuardLkmWithDetail(kmi).first
+
+fun unloadSusfsGuardLkm(): Boolean {
+    val ksud = getKsuDaemonPath().shellQuote()
+    val cmd = "if command -v timeout >/dev/null 2>&1; then timeout 25 $ksud susfs unload 2>&1; else $ksud susfs unload 2>&1; fi"
+    return runCatching {
+        withNewRootShell(globalMnt = true) {
+            newJob().add(cmd).exec().isSuccess
+        }
+    }.getOrDefault(false)
+}
 
 suspend fun isSusfsGuardLkmLoaded(): Boolean = withContext(Dispatchers.IO) {
-    createRootShell(true).newJob()
-        .add("test -d /sys/module/susfs_guard_lkm")
-        .exec()
-        .isSuccess
+    runCatching {
+        withNewRootShell(globalMnt = true) {
+            newJob()
+                .add("test -d /sys/module/susfs_guard_lkm")
+                .exec()
+                .isSuccess
+        }
+    }.getOrDefault(false)
 }
 
 suspend fun getSusfsAutoLoadEnabled(): Boolean = withContext(Dispatchers.IO) {
-    val shell = createRootShell(true)
-    val result = shell.newJob()
-        .add("${getKsuDaemonPath()} susfs autoload status")
-        .to(ArrayList<String>(), null)
-        .exec()
-    result.isSuccess && result.out.any { it.trim() == "enabled" }
+    runCatching {
+        withNewRootShell(globalMnt = true) {
+            val result = newJob()
+                .add("${getKsuDaemonPath()} susfs autoload status")
+                .to(ArrayList<String>(), null)
+                .exec()
+            result.isSuccess && result.out.any { it.trim() == "enabled" }
+        }
+    }.getOrDefault(false)
 }
 
 fun setSusfsAutoLoadEnabled(enabled: Boolean, fallbackKmi: String? = null): Boolean {

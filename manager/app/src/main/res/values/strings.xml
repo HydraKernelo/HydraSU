@@ -641,5 +641,13 @@
     <string name="hydra_backup_export_fail">Config bundle export failed</string>
     <string name="hydra_backup_restore_ok">Restored %1$d verified config files</string>
     <string name="hydra_backup_restore_fail">Config bundle verification or restore failed</string>
+    <string name="hydra_cat_stealth">Stealth</string>
+    <string name="hydra_cat_control">Control</string>
+    <string name="hydra_cat_rescue">Rescue</string>
+    <string name="hydra_cat_ext">Extensions</string>
+    <string name="hydra_rescue_backup_link_title">Full Config Bundle Backup</string>
+    <string name="hydra_rescue_backup_link_desc">Export or restore stealth switches, SUSFS rules, Rescue Shield config, and templates with SHA-256 verification.</string>
+    <string name="hydra_rescue_backup_link_btn">Open Backup and Restore</string>
+    <string name="reboot_soft">Soft Reboot</string>
 </resources>
 <!-- HydraSU build marker -->

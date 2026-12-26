@@ -14,6 +14,7 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -339,11 +340,18 @@ fun HydraRescueShieldCard(
                 title = stringResource(R.string.hydra_rescue_disable_modules_title),
                 summary = stringResource(R.string.hydra_rescue_disable_modules_desc),
                 checked = status.disableModulesOnRescue,
+                enabled = !busy,
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 onCheckedChange = { checked ->
+                    val prev = status
+                    status = status.copy(disableModulesOnRescue = checked)
+                    busy = true
                     scope.launch {
-                        withContext(Dispatchers.IO) {
+                        val ok = withContext(Dispatchers.IO) {
                             setHydraRescueConfig(disableModules = checked)
                         }
+                        if (!ok) status = prev
+                        busy = false
                         onStateChanged()
                     }
                 },
@@ -353,11 +361,18 @@ fun HydraRescueShieldCard(
                 title = stringResource(R.string.hydra_rescue_bootloop_title),
                 summary = stringResource(R.string.hydra_rescue_bootloop_desc, status.bootloopThreshold),
                 checked = status.bootloopGuard,
+                enabled = !busy,
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent),
                 onCheckedChange = { checked ->
+                    val prev = status
+                    status = status.copy(bootloopGuard = checked)
+                    busy = true
                     scope.launch {
-                        withContext(Dispatchers.IO) {
+                        val ok = withContext(Dispatchers.IO) {
                             setHydraRescueConfig(bootloopGuard = checked)
                         }
+                        if (!ok) status = prev
+                        busy = false
                         onStateChanged()
                     }
                 },
