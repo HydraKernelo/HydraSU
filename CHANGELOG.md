@@ -2,6 +2,13 @@
 
 All notable changes to HydraSU are documented in this file.
 
+## v2.17 (versionCode: 40217) — 2026-12-27
+
+### Fixed & Hardened
+- **Fixed Navigation Back Loop on Hydra Feature Screen (`MainActivity.kt` + `LiquidBottomBar.kt`)**: Fixed `BackHandler` using `popUpTo(NavGraphs.root)` (missing `.startRoute`), which saved and immediately restored `Hydra` on top of `Home` and prevented returning to the launcher. Replaced with `popBackStack(startRoute, inclusive = false)` and aligned the `Home` tab tap behavior.
+- **Browser Console (`ParasiteService`) Default OFF**: Changed `"parasite"` SharedPreferences `"enabled"` default from `true` to `false` across `KernelSUApplication.kt`, `ParasiteService.kt`, `HydraFeatureScreen.kt`, and `HydraStealthCenter.kt`, preventing port `127.0.0.1:38214` and its foreground notification from starting automatically on fresh installs.
+- **Jailbreak Mode Rescue Shield Guard (`rescue.rs` + `HydraRescueCard.kt`)**: Added `if !dry_run && ksucalls::is_late_load()` refusal guard in `rescue::restore_auto()` to block accidental `boot`/`init_boot` flashing or `bootctl set-active-boot-slot` calls via CLI in jailbreak mode, and added a neutral read-only notice banner in `HydraRescueCard.kt`.
+
 ## v2.16 (versionCode: 40216) — 2026-12-27
 
 ### Added & Changed
