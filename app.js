@@ -3,28 +3,28 @@
 
   var REPO = "HydraKernelo/HydraSU";
   var FALLBACK = {
-    tag: "v2.16",
-    code: "40216",
+    tag: "v2.17",
+    code: "40217",
     date: "2026-12-27",
     assets: {
       apk: {
-        name: "HydraSU_2.16_40216-release.apk",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.16/HydraSU_2.16_40216-release.apk",
+        name: "HydraSU_2.17_40217-release.apk",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.17/HydraSU_2.17_40217-release.apk",
         size: 24340474
       },
       lkm: {
-        name: "HydraSU_v2.16_LKM_all_kmi.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.16/HydraSU_v2.16_LKM_all_kmi.zip",
-        size: 3257459
+        name: "HydraSU_v2.17_LKM_all_kmi.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.17/HydraSU_v2.17_LKM_all_kmi.zip",
+        size: 3257533
       },
       console: {
         name: "HydraSU_Standalone_Console_v3.5.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.16/HydraSU_Standalone_Console_v3.5.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.17/HydraSU_Standalone_Console_v3.5.zip",
         size: 1183931
       },
       autostart: {
         name: "HydraSU_AutoStart_v2.5.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.16/HydraSU_AutoStart_v2.5.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.17/HydraSU_AutoStart_v2.5.zip",
         size: 2239
       }
     }
@@ -181,6 +181,8 @@
       "road.r9d": "Reorganize Hydra tab into Stealth, Control, Rescue, and Extensions categories; fix pathhide vs susfs_guard_lkm/avc_spoof load freeze, soft-reboot post-fs-data/timeout hangs, modal occlusion, switch backgrounds, blank token URL, and narrow-screen button clipping.",
       "road.r10t": "Upstream KernelSU Magica Late-Load (Beta)",
       "road.r10d": "Port upstream tiann/KernelSU Magica (Permissive SELinux only, no exploits) across ksud, JNI/AppZygote, Beta control card, auto-start toggle, and jailbreak-mode reboot/flash safety guards.",
+      "road.r11t": "Backstack Fix, Console Default OFF & Rescue Guard",
+      "road.r11d": "Fix the Hydra tab back-to-launcher loop, default ParasiteService browser console to OFF, and block partition flashing in ksud rescue restore during late-load mode with a read-only UI notice.",
       "faq.title": "Frequently Asked Questions",
       "faq.q1": "Why did kernel name hiding not apply immediately after updating the APK",
       "faq.a1": "Updating the APK does not replace the kernelsu.ko flashed inside your boot image. Tap Home -> Install -> Direct Install and reboot once so the v2.07+ kernel module takes over.",
