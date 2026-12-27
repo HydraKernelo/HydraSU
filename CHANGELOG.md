@@ -2,6 +2,16 @@
 
 All notable changes to HydraSU are documented in this file.
 
+## v2.16 (versionCode: 40216) — 2026-12-27
+
+### Added & Changed
+- **Upstream KernelSU Magica Kernel Elevation (`Beta`)**:
+  - Ported upstream `tiann/KernelSU` Magica (`AppZygotePreload`, `MagicaService`, `BootCompletedReceiver`) and `ksud late-load --magica` / `--post-magica` (new `userspace/ksud/src/magica.rs` with `adb_client` loopback ADB root). No CVE exploits are included; works only when SELinux is already `Permissive`, loads `kernelsu.ko` into memory, restores ADB properties, and restarts Manager (reverts on full reboot).
+  - Added `manager/app/src/main/cpp/logging.h` (no `<string>` for `-DANDROID_STL=none`), JNI bridge `Java_com_rifsxd_ksunext_magica_AppZygotePreload_forkDontCareAndExecKsud` in `jni.cc`, manifest registrations (`useAppZygote="true"`, `isolatedProcess="true"`, `enabled="false"` receiver), and R8 keep rule in `proguard-rules.pro`.
+  - Added `HydraMagicaBetaCard` under `HydraCategory.EXT` in `HydraFeatureScreen`, a conditional Permissive quick-start card in `Home.kt`, and `Auto Magica on boot (Beta)` switch (default OFF) in `Settings.kt`.
+  - Updated `SELinuxChecker.kt` to detect raw SELinux state via unprivileged `sh` (`getenforce`), hid boot-flash LKM update prompts in late-load mode, and added reboot root-loss confirmation for non-soft reboots in late-load mode.
+  - Added bilingual EN/`zh-rCN` strings and `check_v216_magica_beta()` in `scripts/regression_check.py`.
+
 ## v2.15 (versionCode: 40215) — 2026-12-26
 
 ### Fixed & Changed
