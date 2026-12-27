@@ -321,6 +321,10 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                             )
                         }
 
+                        HydraMagicaBetaCard(
+                            onStateChanged = { stealthRefreshTick++ },
+                        )
+
                         HydraKpmBetaCard(
                             stealthRefreshTick = stealthRefreshTick,
                             onStateChanged = { stealthRefreshTick++ },

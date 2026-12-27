@@ -650,4 +650,22 @@
   <string name="hydra_rescue_backup_link_desc">导出或恢复隐匿开关、SUSFS 规则、救砖配置与模板，附带 SHA-256 清单校验。</string>
   <string name="hydra_rescue_backup_link_btn">打开备份与恢复</string>
   <string name="reboot_soft">软重启（模拟）</string>
+  <string name="home_jailbreak">越狱提权（Beta）</string>
+  <string name="jailbreak_timeout">Magica 延迟加载超时，请检查日志</string>
+  <string name="jailbreak_reboot_warning">当前处于越狱（延迟加载）模式，完整重启后将失去 Root 权限，需重新执行 Magica。确认重启吗？</string>
+  <string name="settings_auto_jailbreak">开机自动 Magica（Beta）</string>
+  <string name="settings_auto_jailbreak_summary">开机检测到 SELinux 为 Permissive 时自动启动 Magica。需授予自启动权限。</string>
+  <string name="hydra_magica_title">Magica 内核提权（Beta）</string>
+  <string name="hydra_magica_desc">同步上游 KernelSU 官方延迟加载方案：通过 AppZygote 与本地回环 ADB 注入 kernelsu.ko。仅在 SELinux 已为 Permissive 时可用，完整重启后失效。</string>
+  <string name="hydra_magica_btn">启动 Magica（Beta）</string>
+  <string name="hydra_magica_running">正在执行 Magica...</string>
+  <string name="hydra_magica_confirm_title">启动 Magica 延迟加载（Beta）</string>
+  <string name="hydra_magica_confirm_msg">HydraSU 将临时开启 127.0.0.1:5555 本地 ADB Root，在内存中加载 kernelsu.ko，随后恢复 ADB 属性并重启管理器。该模式仅本次开机有效。</string>
+  <string name="hydra_magica_need_permissive">当前 SELinux 不是 Permissive。Magica 仅适用于已处于 Permissive 的环境，不包含任何漏洞利用。</string>
+  <string name="hydra_magica_already_active">内核模块已加载并处于工作状态。</string>
+  <string name="hydra_magica_non_gki">Magica 延迟加载仅支持 GKI 内核。</string>
+  <string name="hydra_magica_cli_copy">复制手动 late-load 命令</string>
+  <string name="hydra_magica_cli_copied">已复制 late-load 命令</string>
+  <string name="hydra_magica_home_title">检测到 Permissive SELinux</string>
+  <string name="hydra_magica_home_desc">可使用 Magica（Beta）免修补 boot 临时将 kernelsu.ko 加载到内存。</string>
 </resources>

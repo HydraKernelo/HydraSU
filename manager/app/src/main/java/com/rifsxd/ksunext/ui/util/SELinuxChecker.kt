@@ -1,18 +1,42 @@
 package com.rifsxd.ksunext.ui.util
 
 import com.rifsxd.ksunext.R
-import com.topjohnwu.superuser.io.SuFile
+import com.topjohnwu.superuser.Shell
 
-fun getSELinuxStatus(): Int = SuFile("/sys/fs/selinux/enforce").run {
-    when {
-        !exists() -> R.string.selinux_status_disabled
-        !isFile -> R.string.selinux_status_unknown
-        !canRead() -> R.string.selinux_status_enforcing
-        else -> when (runCatching { newInputStream() }.getOrNull()?.bufferedReader()
-            ?.use { it.runCatching { readLine() }.getOrNull()?.trim()?.toIntOrNull() }) {
-            1 -> R.string.selinux_status_enforcing
-            0 -> R.string.selinux_status_permissive
-            else -> R.string.selinux_status_unknown
+/**
+ * Returns the raw SELinux status string ("Enforcing", "Permissive", "Disabled", or "Unknown").
+ * Safe to call from any thread (IO recommended). Uses an unprivileged shell so unrooted devices
+ * can detect Permissive SELinux for Magica late-load (Beta).
+ */
+fun getSELinuxStatusRaw(): String {
+    val stdoutList = ArrayList<String>()
+    val stderrList = ArrayList<String>()
+    val result = runCatching {
+        Shell.Builder.create().build("sh").use { shell ->
+            shell.newJob().add("getenforce").to(stdoutList, stderrList).exec()
+        }
+    }.getOrNull() ?: return "Unknown"
+
+    val stdout = stdoutList.joinToString("\n").trim()
+    val stderr = stderrList.joinToString("\n").trim()
+
+    if (result.isSuccess) {
+        return when (stdout) {
+            "Enforcing", "Permissive", "Disabled" -> stdout
+            else -> "Unknown"
         }
     }
+
+    return if (stderr.endsWith("Permission denied")) {
+        "Enforcing"
+    } else {
+        "Unknown"
+    }
+}
+
+fun getSELinuxStatus(): Int = when (getSELinuxStatusRaw()) {
+    "Enforcing" -> R.string.selinux_status_enforcing
+    "Permissive" -> R.string.selinux_status_permissive
+    "Disabled" -> R.string.selinux_status_disabled
+    else -> R.string.selinux_status_unknown
 }

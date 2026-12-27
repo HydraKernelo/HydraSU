@@ -924,6 +924,22 @@ private fun AppSettingsCard(
                 checkUpdate = it
             }
 
+            var autoJailbreak by rememberSaveable {
+                mutableStateOf(isAutoJailbreakEnabled(context))
+            }
+
+            SwitchItem(
+                icon = Icons.Outlined.AdminPanelSettings,
+                title = stringResource(R.string.settings_auto_jailbreak),
+                summary = stringResource(R.string.settings_auto_jailbreak_summary),
+                checked = autoJailbreak,
+                modifier = Modifier.fillMaxWidth(),
+                colors = ListItemDefaults.colors(containerColor = Color.Transparent)
+            ) {
+                setAutoJailbreakEnabled(context, it)
+                autoJailbreak = it
+            }
+
             var requireBiometric by rememberSaveable {
                 mutableStateOf(prefs.getBoolean("enable_biometric_lock", false))
             }

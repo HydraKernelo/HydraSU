@@ -199,6 +199,76 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                 navigator.navigate(InstallScreenDestination)
             }
 
+            val selinuxStatusRaw by produceState(initialValue = "Unknown") {
+                value = withContext(Dispatchers.IO) { getSELinuxStatusRaw() }
+            }
+            if (ksuVersion == null && selinuxStatusRaw == "Permissive" && kernelVersion.isGKI()) {
+                val homeMagicaScope = rememberCoroutineScope()
+                var magicaBusy by remember { mutableStateOf(false) }
+                val magicaConfirm = rememberConfirmDialog(
+                    onConfirm = {
+                        triggerMagicaElevation(
+                            context = context,
+                            scope = homeMagicaScope,
+                            onBusyChange = { magicaBusy = it },
+                        )
+                    },
+                    onDismiss = null,
+                )
+                val magicaTitle = stringResource(R.string.hydra_magica_confirm_title)
+                val magicaMsg = stringResource(R.string.hydra_magica_confirm_msg)
+                LiquidGlassCard(
+                    shape = RoundedCornerShape(22.dp),
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.AdminPanelSettings,
+                            contentDescription = null,
+                            tint = MaterialTheme.colorScheme.onSurface,
+                        )
+                        Column(
+                            modifier = Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.hydra_magica_home_title),
+                                style = MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                            )
+                            Text(
+                                text = stringResource(R.string.hydra_magica_home_desc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                        LiquidButton(
+                            enabled = !magicaBusy,
+                            onClick = {
+                                magicaConfirm.showConfirm(
+                                    title = magicaTitle,
+                                    content = magicaMsg,
+                                )
+                            },
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    if (magicaBusy) R.string.hydra_magica_running else R.string.home_jailbreak
+                                ),
+                                style = MaterialTheme.typography.labelMedium,
+                                maxLines = 1,
+                            )
+                        }
+                    }
+                }
+            }
+
             val homeDestination = BottomBarDestination.entries.firstOrNull()
             val startRoute = homeDestination?.direction?.route
 
@@ -281,7 +351,7 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                     lacksSyncDriver || tagMismatch
                 }
             }
-            val showLkmUpdate = isManager && lkmMode == true && hydraLkmNeedsUpdate && !requiresNewKernel && !requiresNewManager
+            val showLkmUpdate = isManager && lkmMode == true && canInstallKernelUpdate && hydraLkmNeedsUpdate && !requiresNewKernel && !requiresNewManager
 
             if (showLkmUpdate) {
                 WarningCard(
@@ -548,12 +618,30 @@ fun RebootDropdownItem(
     onDismiss: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
+    val confirmRebootDialog = rememberConfirmDialog(
+        onConfirm = {
+            onDismiss()
+            scope.launch(Dispatchers.IO) {
+                reboot(reason)
+            }
+        },
+        onDismiss = onDismiss,
+    )
+    val jailbreakTitle = stringResource(R.string.jailbreak_mode)
+    val jailbreakMsg = stringResource(R.string.jailbreak_reboot_warning)
     DropdownMenuItem(text = {
         Text(stringResource(id))
     }, onClick = {
-        onDismiss()
-        scope.launch(Dispatchers.IO) {
-            reboot(reason)
+        if (Natives.isLateLoadMode && reason != "soft-reboot") {
+            confirmRebootDialog.showConfirm(
+                title = jailbreakTitle,
+                content = jailbreakMsg,
+            )
+        } else {
+            onDismiss()
+            scope.launch(Dispatchers.IO) {
+                reboot(reason)
+            }
         }
     })
 }

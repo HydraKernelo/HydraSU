@@ -424,6 +424,74 @@ def check_v215_fixes() -> None:
     print("[PASS] v2.15 categorized UI, SUSFS load freeze & soft-reboot hang checks passed")
 
 
+def check_v216_magica_beta() -> None:
+    cargo_toml = (REPO_ROOT / "userspace" / "ksud" / "Cargo.toml").read_text(encoding="utf-8")
+    assert 'adb_client = { git = "https://github.com/KernelSU2/adb_client" }' in cargo_toml
+
+    magica_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "magica.rs").read_text(encoding="utf-8")
+    for token in ("fn enable_adb_root", "pub fn disable_adb_root", "pub fn run(port: u16, package_name: &str, allow_shell: bool)"):
+        assert token in magica_rs, f"magica.rs missing {token}"
+
+    main_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "main.rs").read_text(encoding="utf-8")
+    assert "mod magica;" in main_rs
+
+    cli_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "cli.rs").read_text(encoding="utf-8")
+    for token in ("magica: Option<u16>", "post_magica: bool", "crate::magica::run", "crate::magica::disable_adb_root"):
+        assert token in cli_rs, f"cli.rs missing {token}"
+
+    logging_h = (REPO_ROOT / "manager" / "app" / "src" / "main" / "cpp" / "logging.h").read_text(encoding="utf-8")
+    assert "#include <string>" not in logging_h, "logging.h must not include <string> with -DANDROID_STL=none"
+
+    jni_cc = (REPO_ROOT / "manager" / "app" / "src" / "main" / "cpp" / "jni.cc").read_text(encoding="utf-8")
+    assert "Java_com_rifsxd_ksunext_magica_AppZygotePreload_forkDontCareAndExecKsud" in jni_cc
+
+    magica_dir = SRC_DIR / "magica"
+    for jf in ("AppZygotePreload.java", "MagicaService.java", "BootCompletedReceiver.java"):
+        assert (magica_dir / jf).is_file(), f"Missing {jf}"
+
+    manifest = (REPO_ROOT / "manager" / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+    for token in (
+        'android:zygotePreloadName="com.rifsxd.ksunext.magica.AppZygotePreload"',
+        'android:name=".magica.MagicaService"',
+        'android:useAppZygote="true"',
+        'android:isolatedProcess="true"',
+        'android:name=".magica.BootCompletedReceiver"',
+        'android:enabled="false"',
+    ):
+        assert token in manifest, f"AndroidManifest.xml missing {token}"
+
+    proguard = (REPO_ROOT / "manager" / "app" / "proguard-rules.pro").read_text(encoding="utf-8")
+    assert "-keep class com.rifsxd.ksunext.magica.** { *; }" in proguard
+
+    magica_kt = (SRC_DIR / "ui" / "screen" / "HydraMagicaCard.kt").read_text(encoding="utf-8")
+    assert "fun HydraMagicaBetaCard(" in magica_kt
+    feat_kt = (SRC_DIR / "ui" / "screen" / "HydraFeatureScreen.kt").read_text(encoding="utf-8")
+    assert "HydraMagicaBetaCard(" in feat_kt
+    home_kt = (SRC_DIR / "ui" / "screen" / "Home.kt").read_text(encoding="utf-8")
+    assert "getSELinuxStatusRaw()" in home_kt
+    assert "canInstallKernelUpdate && hydraLkmNeedsUpdate" in home_kt
+    assert "Natives.isLateLoadMode && reason != \"soft-reboot\"" in home_kt
+
+    new_keys = (
+        "home_jailbreak", "jailbreak_timeout", "jailbreak_reboot_warning",
+        "settings_auto_jailbreak", "settings_auto_jailbreak_summary",
+        "hydra_magica_title", "hydra_magica_desc", "hydra_magica_btn",
+        "hydra_magica_running", "hydra_magica_confirm_title", "hydra_magica_confirm_msg",
+        "hydra_magica_need_permissive", "hydra_magica_already_active", "hydra_magica_non_gki",
+        "hydra_magica_cli_copy", "hydra_magica_cli_copied",
+        "hydra_magica_home_title", "hydra_magica_home_desc",
+    )
+    for res_dir in ("values", "values-zh-rCN"):
+        xml_txt = (REPO_ROOT / "manager" / "app" / "src" / "main" / "res" / res_dir / "strings.xml").read_text(encoding="utf-8")
+        for key in new_keys:
+            m = re.search(rf'name="{key}">(.*?)</string>', xml_txt, re.S)
+            assert m, f"Missing string {key} in {res_dir}/strings.xml"
+            val = m.group(1)
+            assert "!" not in val and "！" not in val, f"Exclamation mark found in {res_dir}/{key}: {val}"
+
+    print("[PASS] v2.16 upstream Magica Beta late-load checks passed")
+
+
 def main() -> int:
     sh_bin = find_sh()
     check_standalone_archive_and_cgi(sh_bin)
@@ -433,6 +501,7 @@ def main() -> int:
     check_v213_rescue_shield()
     check_v214_features()
     check_v215_fixes()
+    check_v216_magica_beta()
     print("\nALL HYDRASU REGRESSION CHECKS PASSED")
     return 0
 

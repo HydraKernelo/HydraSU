@@ -44,16 +44,24 @@ enum Commands {
 
     /// Load kernelsu.ko and execute late-load stage scripts
     LateLoad {
+        /// Use adb root to execute late-load for jailbreaking by Magica (Beta)
+        #[arg(long)]
+        magica: Option<u16>,
+
         /// Pass allow_shell=1 when loading kernelsu.ko
         #[arg(long)]
         allow_shell: bool,
+
+        /// Restore adb properties after magica late-load
+        #[arg(long)]
+        post_magica: bool,
 
         /// Specify kernel KMI version instead of auto-detection
         #[arg(long)]
         kmi: Option<String>,
 
         /// manager package name
-        #[arg(long, default_value_t = String::from("com.rifsxd.ksunext"))]
+        #[arg(long, default_value_t = String::from("io.hydra.kernel"))]
         package_name: String,
     },
 
@@ -908,10 +916,27 @@ pub fn run() -> Result<()> {
             Sepolicy::Check { sepolicy } => crate::sepolicy::check_rule(&sepolicy),
         },
         Commands::LateLoad {
+            magica,
             package_name,
             kmi,
             allow_shell,
-        } => crate::late_load::run(&package_name, kmi, allow_shell),
+            post_magica,
+        } => {
+            if let Some(port) = magica {
+                return crate::magica::run(port, &package_name, allow_shell).map_err(|e| {
+                    log::error!("Error running magica: {e}");
+                    e
+                });
+            }
+            let result = crate::late_load::run(&package_name, kmi, allow_shell);
+            if post_magica {
+                info!("Restoring adb properties (post-magica cleanup)...");
+                if let Err(e) = crate::magica::disable_adb_root() {
+                    log::warn!("Failed to restore adb properties: {e}");
+                }
+            }
+            result
+        }
         Commands::Services => {
             if ksucalls::get_version() <= 0 {
                 info!("KernelSU Next not available, exiting services");

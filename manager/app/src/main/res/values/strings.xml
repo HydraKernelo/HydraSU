@@ -649,5 +649,23 @@
     <string name="hydra_rescue_backup_link_desc">Export or restore stealth switches, SUSFS rules, Rescue Shield config, and templates with SHA-256 verification.</string>
     <string name="hydra_rescue_backup_link_btn">Open Backup and Restore</string>
     <string name="reboot_soft">Soft Reboot</string>
+    <string name="home_jailbreak">Jailbreak (Beta)</string>
+    <string name="jailbreak_timeout">Magica late-load timed out. Check logcat for details.</string>
+    <string name="jailbreak_reboot_warning">You are in Jailbreak (late-load) mode. A full reboot will lose root access and require running Magica again. Continue?</string>
+    <string name="settings_auto_jailbreak">Auto Magica on boot (Beta)</string>
+    <string name="settings_auto_jailbreak_summary">Automatically start Magica when Permissive SELinux is detected at boot. Requires autostart permission.</string>
+    <string name="hydra_magica_title">Magica Kernel Elevation (Beta)</string>
+    <string name="hydra_magica_desc">Upstream KernelSU late-load via AppZygote and loopback ADB root. Only runs when SELinux is already Permissive. Reverts after full reboot.</string>
+    <string name="hydra_magica_btn">Start Magica (Beta)</string>
+    <string name="hydra_magica_running">Running Magica...</string>
+    <string name="hydra_magica_confirm_title">Start Magica late-load (Beta)</string>
+    <string name="hydra_magica_confirm_msg">HydraSU will briefly enable local ADB root on 127.0.0.1:5555, load kernelsu.ko into memory, restore ADB properties, and restart the Manager. This is temporary and reverts on full reboot.</string>
+    <string name="hydra_magica_need_permissive">SELinux is not Permissive. Magica requires an already Permissive environment and does not use kernel exploits.</string>
+    <string name="hydra_magica_already_active">KernelSU kernel module is already active.</string>
+    <string name="hydra_magica_non_gki">Only GKI kernels are supported for Magica late-load.</string>
+    <string name="hydra_magica_cli_copy">Copy manual late-load command</string>
+    <string name="hydra_magica_cli_copied">Copied late-load command</string>
+    <string name="hydra_magica_home_title">Permissive SELinux detected</string>
+    <string name="hydra_magica_home_desc">Start Magica (Beta) to temporarily load kernelsu.ko in memory without patching boot.</string>
 </resources>
 <!-- HydraSU build marker -->
