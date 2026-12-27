@@ -668,4 +668,5 @@
   <string name="hydra_magica_cli_copied">已复制 late-load 命令</string>
   <string name="hydra_magica_home_title">检测到 Permissive SELinux</string>
   <string name="hydra_magica_home_desc">可使用 Magica（Beta）免修补 boot 临时将 kernelsu.ko 加载到内存。</string>
+  <string name="hydra_rescue_lateload_notice">当前处于越狱模式：双槽原厂备份与 Fastboot 导出均为只读安全操作，已自动禁用分区回刷以保护未解锁 Bootloader。</string>
 </resources>

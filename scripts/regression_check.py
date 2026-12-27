@@ -492,6 +492,39 @@ def check_v216_magica_beta() -> None:
     print("[PASS] v2.16 upstream Magica Beta late-load checks passed")
 
 
+def check_v217_fixes() -> None:
+    main_act = (SRC_DIR / "ui" / "MainActivity.kt").read_text(encoding="utf-8")
+    assert "popUpTo(NavGraphs.root)" not in main_act, "MainActivity must not popUpTo(NavGraphs.root) without .startRoute"
+    assert "navController.popBackStack(startRoute, inclusive = false)" in main_act
+
+    for rel in (
+        "KernelSUApplication.kt",
+        "ParasiteService.kt",
+        "ui/screen/HydraFeatureScreen.kt",
+        "ui/screen/HydraStealthCenter.kt",
+    ):
+        txt = (SRC_DIR / rel).read_text(encoding="utf-8")
+        assert not re.search(
+            r'getSharedPreferences\(\s*"parasite"[^)]*\)\.getBoolean\(\s*"enabled"\s*,\s*true\s*\)',
+            txt,
+        ), f"{rel} still defaults parasite enabled=true"
+    app_kt = (SRC_DIR / "KernelSUApplication.kt").read_text(encoding="utf-8")
+    assert "if (parasiteEnabled && !silent)" in app_kt
+
+    rescue_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "rescue.rs").read_text(encoding="utf-8")
+    assert "if !dry_run && ksucalls::is_late_load()" in rescue_rs
+
+    rescue_kt = (SRC_DIR / "ui" / "screen" / "HydraRescueCard.kt").read_text(encoding="utf-8")
+    assert "hydra_rescue_lateload_notice" in rescue_kt
+    for res_dir in ("values", "values-zh-rCN"):
+        xml_txt = (REPO_ROOT / "manager" / "app" / "src" / "main" / "res" / res_dir / "strings.xml").read_text(encoding="utf-8")
+        m = re.search(r'name="hydra_rescue_lateload_notice">(.*?)</string>', xml_txt, re.S)
+        assert m, f"Missing hydra_rescue_lateload_notice in {res_dir}/strings.xml"
+        assert "!" not in m.group(1) and "！" not in m.group(1)
+
+    print("[PASS] v2.17 backstack fix, browser console default OFF & jailbreak rescue guard checks passed")
+
+
 def main() -> int:
     sh_bin = find_sh()
     check_standalone_archive_and_cgi(sh_bin)
@@ -502,6 +535,7 @@ def main() -> int:
     check_v214_features()
     check_v215_fixes()
     check_v216_magica_beta()
+    check_v217_fixes()
     print("\nALL HYDRASU REGRESSION CHECKS PASSED")
     return 0
 

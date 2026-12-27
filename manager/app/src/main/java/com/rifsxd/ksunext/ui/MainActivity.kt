@@ -354,12 +354,15 @@ class MainActivity : FragmentActivity() {
 
                         if (homeDestination != null && startRoute != null) {
                             BackHandler(enabled = currentRoute != startRoute && currentRoute in bottomBarRoutes) {
-                                navigator.navigate(homeDestination.direction) {
-                                    popUpTo(NavGraphs.root) {
-                                        saveState = true
+                                if (!navController.popBackStack(startRoute, inclusive = false)) {
+                                    navigator.navigate(homeDestination.direction) {
+                                        popUpTo(NavGraphs.root.startRoute) {
+                                            saveState = false
+                                            inclusive = false
+                                        }
+                                        launchSingleTop = true
+                                        restoreState = false
                                     }
-                                    launchSingleTop = true
-                                    restoreState = true
                                 }
                             }
                         }

@@ -667,5 +667,6 @@
     <string name="hydra_magica_cli_copied">Copied late-load command</string>
     <string name="hydra_magica_home_title">Permissive SELinux detected</string>
     <string name="hydra_magica_home_desc">Start Magica (Beta) to temporarily load kernelsu.ko in memory without patching boot.</string>
+    <string name="hydra_rescue_lateload_notice">Jailbreak mode: backup and Fastboot export are read-only and safe. Automatic partition flashing is disabled to protect locked bootloaders.</string>
 </resources>
 <!-- HydraSU build marker -->

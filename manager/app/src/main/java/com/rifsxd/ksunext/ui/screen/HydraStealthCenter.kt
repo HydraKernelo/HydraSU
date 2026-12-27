@@ -464,7 +464,7 @@ internal fun enterQuietInspectionMode(context: Context, alsoHideIcon: Boolean): 
     val quietPrefs = context.getSharedPreferences("hydra_quiet", Context.MODE_PRIVATE)
     if (!quietPrefs.getBoolean("active", false)) {
         val prevSu = Natives.isSuEnabled()
-        val prevParasite = context.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", true)
+        val prevParasite = context.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", false)
         val prevNoIcon = context.getSharedPreferences("stealth", Context.MODE_PRIVATE).getBoolean("noicon", false)
         quietPrefs.edit()
             .putBoolean("active", true)
@@ -493,7 +493,7 @@ internal fun enterQuietInspectionMode(context: Context, alsoHideIcon: Boolean): 
 internal fun exitQuietInspectionMode(context: Context): Pair<Boolean, String> {
     val quietPrefs = context.getSharedPreferences("hydra_quiet", Context.MODE_PRIVATE)
     val prevSu = quietPrefs.getBoolean("prev_su_compat", true)
-    val prevParasite = quietPrefs.getBoolean("prev_parasite", true)
+    val prevParasite = quietPrefs.getBoolean("prev_parasite", false)
     val prevNoIcon = quietPrefs.getBoolean("prev_noicon", false)
 
     if (Natives.setSuEnabled(prevSu)) {
@@ -520,7 +520,7 @@ internal fun exitQuietInspectionMode(context: Context): Pair<Boolean, String> {
 }
 
 internal fun collectHydraStealthSnapshot(context: Context): HydraStealthSnapshot {
-    val parasitePrefOn = context.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", true)
+    val parasitePrefOn = context.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", false)
     val ultStealthPrefOn = context.getSharedPreferences("ultstealth", Context.MODE_PRIVATE).getBoolean("enabled", false)
     val stealthPrefs = context.getSharedPreferences("stealth", Context.MODE_PRIVATE)
     val disguiseOn = getDisguiseMode(context) != 0

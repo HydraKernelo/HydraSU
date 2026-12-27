@@ -728,6 +728,11 @@ fn pick_restore_candidates(active_slot: &str) -> Vec<String> {
 }
 
 pub fn restore_auto(reason: &str, dry_run: bool) -> Result<()> {
+    if !dry_run && ksucalls::is_late_load() {
+        bail!(
+            "Hydra Rescue: refusing to flash boot/init_boot or switch slots in late-load (jailbreak) mode"
+        );
+    }
     let cfg = load_config();
     let is_ab = is_ab_device();
     let active_slot = boot_patch::get_slot_suffix(false);

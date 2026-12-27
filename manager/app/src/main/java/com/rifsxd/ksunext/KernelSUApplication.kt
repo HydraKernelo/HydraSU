@@ -65,13 +65,14 @@ class KernelSUApplication : Application(), ViewModelStoreOwner {
                     )
                 }.build()
 
-        // HydraSU parasite: local management plane (127.0.0.1)
+        // HydraSU parasite: local management plane (127.0.0.1), disabled by default
         try {
+            val parasiteEnabled = getSharedPreferences("parasite", MODE_PRIVATE).getBoolean("enabled", false)
             // 静默自启（模块拉起）：跳过前台通知，服务以后台形态运行
             val silentMarker = java.io.File("/data/adb/hydra/.silent")
             val silent = silentMarker.exists()
             if (silent) silentMarker.delete()
-            if (!silent) {
+            if (parasiteEnabled && !silent) {
                 val si = android.content.Intent(this, ParasiteService::class.java)
                 si.putExtra("notify", true)
                 if (android.os.Build.VERSION.SDK_INT >= 26) startForegroundService(si) else startService(si)

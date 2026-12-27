@@ -1127,14 +1127,14 @@ private fun HydraConsoleModeCard(
 
     var parasiteEnabled by rememberSaveable {
         mutableStateOf(
-            parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", true)
+            parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", false)
         )
     }
     var ultOn by rememberSaveable { mutableStateOf(ultPrefs.getBoolean("enabled", false)) }
     var hydraToken by rememberSaveable { mutableStateOf("") }
 
     LaunchedEffect(stealthRefreshTick) {
-        parasiteEnabled = parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", true)
+        parasiteEnabled = parasiteCtx.getSharedPreferences("parasite", Context.MODE_PRIVATE).getBoolean("enabled", false)
         ultOn = ultPrefs.getBoolean("enabled", false)
         withContext(Dispatchers.IO) {
             hydraToken = Shell.cmd("cat /data/adb/hydra/token 2>/dev/null").exec().out.joinToString("").trim()
