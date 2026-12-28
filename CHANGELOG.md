@@ -2,6 +2,24 @@
 
 All notable changes to HydraSU are documented in this file.
 
+## v2.18 (versionCode: 40218) — 2026-12-28
+
+### Added & Optimized
+- **Minimalist Startup Animation (`MainActivity.kt`)**: Replaced the 6-turn 1400ms rotating splash with a restrained 380ms fade-in, slight scale (`0.94 -> 1.0`), and subtle vertical slide featuring the `HydraSU` mark and version label.
+- **Jailbreak (`late-load`) Full Loop & Log Persistence (`late_load.rs` + `HydraMagicaCard.kt` + `Home.kt`)**:
+  - Replays `susfsd::load_if_autoload_enabled()` and `susfsd::init_stealth_on_boot()` during `late-load`.
+  - Persists timestamped stage logs to `/data/adb/hydra/late_load.log` with a viewer/copy dialog inside `HydraMagicaBetaCard`.
+  - Added a dismissible memory-only soft-reboot reminder card on `Home.kt` to help attach Zygisk/LSPosed modules without losing root.
+- **Upstream Stability Patches**:
+  - `kernel/feature/selinux_hide.c`: Synced PR #4128 (call `orig_sel_open_handle_status` before swapping `fake_status`).
+  - `userspace/ksud/src/boot_patch.rs`: Synced PR #4109 (`ensure_gki_kernel` major version check `version.0 > 5`).
+  - `userspace/ksud/src/soft_reboot.rs`: Synced PR #4081 & PR #4124 (reset `crashrecovery.rescue_boot_count` and call `rustix::fs::sync()`).
+- **Per-App Stealth Audit & Declarative Module Extension Cards**:
+  - Added `HydraAppAuditCard.kt` (6-point target app stealth check + safe one-tap `umountModules` isolation fix for non-root apps).
+  - Added `HydraModExtCard.kt` rendering native status/action cards from enabled modules' `hydra_card.json` plus `community/demo-module/hydra_card.json`.
+- **Dual Web Console `v3.6` (`ParasiteService.kt` + `Standalone Console v3.6`)**: Added `/api/hydra/stealth` and `/api/hydra/scenario` quick-switch routes (`banking`, `gaming`, `daily`), bumped `window.hydra` version to `2.18`, and added a status-tab quick-switch card.
+- **Liquid Glass High-Refresh & Contrast Polish (`LiquidGlass.kt` + `LiquidComponents.kt` + `LiquidBottomBar.kt`)**: Skips heavy offscreen blur passes while actively scrolling, replaces cyan rim tints with neutral monochrome rims, lifts AMOLED/Light contrast, and adds unified subtle haptic feedback.
+
 ## v2.17 (versionCode: 40217) — 2026-12-27
 
 ### Fixed & Hardened

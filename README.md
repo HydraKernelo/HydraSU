@@ -4,7 +4,7 @@
 
 [官方网站](https://hydrasu.bot.cd/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
 
-> 当前正式 Release 与主线版本：`v2.17`（`versionCode: 40217`，分支 `dev`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
+> 当前正式 Release 与主线版本：`v2.18`（`versionCode: 40218`，分支 `dev`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
 
 [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [模块适配指南](community/hydra-module-guide.md) · [发布通知接入](docs/NOTIFY_SETUP.md)
 
