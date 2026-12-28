@@ -269,6 +269,72 @@ fun HomeScreen(navigator: DestinationsNavigator) {
                 }
             }
 
+            if (ksuVersion != null && Natives.isLateLoadMode) {
+                var dismissJailbreakHint by rememberSaveable { mutableStateOf(false) }
+                if (!dismissJailbreakHint) {
+                    val jbScope = rememberCoroutineScope()
+                    LiquidGlassCard(
+                        shape = RoundedCornerShape(22.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Row(
+                                modifier = Modifier.fillMaxWidth(),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Outlined.RestartAlt,
+                                    contentDescription = null,
+                                    tint = MaterialTheme.colorScheme.onSurface,
+                                )
+                                Column(
+                                    modifier = Modifier.weight(1f),
+                                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                                ) {
+                                    Text(
+                                        text = stringResource(R.string.hydra_jailbreak_soft_reboot_title),
+                                        style = MaterialTheme.typography.titleSmall,
+                                        fontWeight = FontWeight.SemiBold,
+                                    )
+                                    Text(
+                                        text = stringResource(R.string.hydra_jailbreak_soft_reboot_desc),
+                                        style = MaterialTheme.typography.bodySmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                IconButton(onClick = { dismissJailbreakHint = true }) {
+                                    Icon(
+                                        imageVector = Icons.Outlined.Close,
+                                        contentDescription = null,
+                                        modifier = Modifier.size(18.dp),
+                                    )
+                                }
+                            }
+                            LiquidTonalButton(
+                                modifier = Modifier.fillMaxWidth(),
+                                onClick = {
+                                    jbScope.launch(Dispatchers.IO) {
+                                        reboot("soft-reboot")
+                                    }
+                                },
+                            ) {
+                                Text(
+                                    text = stringResource(R.string.hydra_jailbreak_soft_reboot_btn),
+                                    style = MaterialTheme.typography.labelLarge,
+                                    maxLines = 1,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+
             val homeDestination = BottomBarDestination.entries.firstOrNull()
             val startRoute = homeDestination?.direction?.route
 

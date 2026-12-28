@@ -32,6 +32,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
+import com.rifsxd.ksunext.ui.LocalScrollState
 
 fun Modifier.liquidGlass(
     backdrop: LiquidBackdropState?,
@@ -49,16 +50,20 @@ fun Modifier.liquidGlass(
     enabled: Boolean? = null,
 ): Modifier = composed {
     val globalEnabled = LocalLiquidGlassEnabled.current
+    val isScrolling = LocalScrollState.current?.isScrolling?.value == true
     val isGlassActive = enabled ?: globalEnabled
+    val isAmoled = MaterialTheme.colorScheme.background == Color.Black
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val density = LocalDensity.current
 
     val resolvedTint = if (tintColor.isSpecified) {
         tintColor
+    } else if (isAmoled) {
+        Color(0xFF14181E).copy(alpha = 0.72f)
     } else if (isDark) {
-        Color(0xFF102030).copy(alpha = 0.44f)
+        Color(0xFF161A20).copy(alpha = 0.54f)
     } else {
-        Color.White.copy(alpha = 0.56f)
+        Color.White.copy(alpha = 0.68f)
     }
 
     val resolvedFallback = if (fallbackColor.isSpecified) {
@@ -69,10 +74,16 @@ fun Modifier.liquidGlass(
 
     val solidFallbackSurface = if (tintColor.isSpecified && tintColor.alpha > 0.6f) {
         tintColor
+    } else if (isAmoled) {
+        Color(0xFF101318)
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
-    val fallbackBorderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.55f)
+    val fallbackBorderColor = if (isAmoled) {
+        Color.White.copy(alpha = 0.16f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.62f)
+    }
 
     val effectLayer = rememberGraphicsLayer().apply {
         compositingStrategy = CompositingStrategy.Offscreen
@@ -160,7 +171,8 @@ fun Modifier.liquidGlass(
 
             val hasPrimary = backdrop != null && backdrop.isReady
             val hasOverlay = overlayBackdrop != null && overlayBackdrop.isReady
-            val canSample = (hasPrimary || hasOverlay) &&
+            val canSample = !isScrolling &&
+                (hasPrimary || hasOverlay) &&
                 Build.VERSION.SDK_INT >= Build.VERSION_CODES.S &&
                 size.width >= 4f &&
                 size.height >= 4f &&
@@ -198,22 +210,24 @@ fun Modifier.liquidGlass(
                 drawRect(resolvedTint)
             }
 
-            // Diagonal Fresnel specular rim stroke
+            // Neutral monochrome specular rim stroke (no cyan tint)
             if (specularAlpha > 0f) {
-                val rimStart = if (isDark) {
-                    Color.White.copy(alpha = (specularAlpha * 0.85f).coerceIn(0f, 1f))
+                val rimStart = if (isAmoled) {
+                    Color.White.copy(alpha = 0.24f)
+                } else if (isDark) {
+                    Color.White.copy(alpha = (specularAlpha * 0.55f).coerceIn(0f, 0.35f))
                 } else {
-                    Color.White.copy(alpha = (specularAlpha * 1.45f).coerceIn(0f, 1f))
+                    Color.Black.copy(alpha = 0.14f)
                 }
                 val rimMid = if (isDark) {
-                    Color(0xFF6CC8FF).copy(alpha = 0.12f)
+                    Color.White.copy(alpha = 0.10f)
                 } else {
-                    Color(0xFF9AC8EB).copy(alpha = 0.25f)
+                    Color.Black.copy(alpha = 0.08f)
                 }
                 val rimEnd = if (isDark) {
-                    Color.White.copy(alpha = 0.16f)
+                    Color.White.copy(alpha = 0.14f)
                 } else {
-                    Color.White.copy(alpha = 0.45f)
+                    Color.Black.copy(alpha = 0.12f)
                 }
                 drawOutline(
                     outline = outline,

@@ -1,0 +1,16 @@
+{
+  "schema": "hydrasu-card-v1",
+  "title": "HydraSU Demo Module",
+  "subtitle": "Declarative native status card example without writing APK code.",
+  "statusCmd": "echo active",
+  "actions": [
+    {
+      "label": "Check",
+      "cmd": "echo ok"
+    },
+    {
+      "label": "Ping",
+      "cmd": "date +%H:%M:%S"
+    }
+  ]
+}

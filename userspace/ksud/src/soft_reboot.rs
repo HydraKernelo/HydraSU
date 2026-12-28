@@ -136,6 +136,11 @@ fn reset_boot_completed() -> Result<()> {
     info!("reset boot complete prop to 0");
     rp.set("sys.boot_completed", "0")
         .context("Failed to set sys.boot_completed to 0")?;
+    // Avoid running into rescue party during emulated soft reboot
+    info!("reset crashrecovery.rescue_boot_count to 0");
+    if let Err(e) = rp.set("crashrecovery.rescue_boot_count", "0") {
+        warn!("failed to reset crashrecovery.rescue_boot_count: {e}");
+    }
     Ok(())
 }
 
@@ -200,6 +205,9 @@ pub fn soft_reboot() -> Result<()> {
     if !wait_after_stop {
         terminate_waitsys(&mut waitsys);
     }
+
+    info!("syncing filesystems before soft reboot");
+    rustix::fs::sync();
 
     info!("stop");
     let stop_bin = resolve_sys_bin("/system/bin/stop", "stop");

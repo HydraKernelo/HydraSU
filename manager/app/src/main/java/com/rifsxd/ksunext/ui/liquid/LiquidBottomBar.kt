@@ -46,6 +46,8 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
@@ -98,6 +100,7 @@ fun LiquidFloatingBottomBar(
     val glassEnabled = LocalLiquidGlassEnabled.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val density = LocalDensity.current
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
     val itemWidth = if (visibleDestinations.size >= 5) 56.dp else 64.dp
@@ -138,6 +141,7 @@ fun LiquidFloatingBottomBar(
     val currentNavLambda by rememberUpdatedState(newValue = { idx: Int ->
         val destination = visibleDestinations.getOrNull(idx) ?: return@rememberUpdatedState
         if (destination.direction.route == currentRoute) return@rememberUpdatedState
+        haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
         if (destination == BottomBarDestination.Home) {
             if (!navController.popBackStack(destination.direction.route, inclusive = false)) {
                 navigator.navigate(destination.direction) {

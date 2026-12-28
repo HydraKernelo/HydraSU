@@ -9,10 +9,13 @@ import android.content.pm.PackageManager
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AdminPanelSettings
 import androidx.compose.material.icons.outlined.ContentCopy
+import androidx.compose.material.icons.outlined.Description
 import androidx.compose.material.icons.outlined.Refresh
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -38,6 +41,7 @@ import com.rifsxd.ksunext.ui.liquid.LiquidButton
 import com.rifsxd.ksunext.ui.liquid.LiquidGlassCard
 import com.rifsxd.ksunext.ui.liquid.LiquidTonalButton
 import com.rifsxd.ksunext.ui.util.getSELinuxStatusRaw
+import com.topjohnwu.superuser.Shell
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -106,6 +110,8 @@ fun HydraMagicaBetaCard(
     var selinuxRaw by remember { mutableStateOf("Unknown") }
     var busy by remember { mutableStateOf(false) }
     var refreshKey by remember { mutableIntStateOf(0) }
+    var showLogDialog by remember { mutableStateOf(false) }
+    var lateLoadLogText by remember { mutableStateOf("") }
     var autoJailbreak by rememberSaveable {
         mutableStateOf(isAutoJailbreakEnabled(context))
     }
@@ -276,9 +282,79 @@ fun HydraMagicaBetaCard(
                             overflow = TextOverflow.Ellipsis,
                         )
                     }
+                    LiquidTonalButton(
+                        modifier = Modifier.fillMaxWidth(),
+                        onClick = {
+                            scope.launch {
+                                val out = withContext(Dispatchers.IO) {
+                                    runCatching {
+                                        Shell.cmd("tail -n 120 /data/adb/hydra/late_load.log 2>/dev/null")
+                                            .exec()
+                                            .out
+                                            .joinToString("\n")
+                                            .trim()
+                                    }.getOrDefault("")
+                                }
+                                lateLoadLogText = out.ifBlank {
+                                    context.getString(R.string.hydra_magica_log_empty)
+                                }
+                                showLogDialog = true
+                            }
+                        },
+                    ) {
+                        Icon(
+                            imageVector = Icons.Outlined.Description,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        Text(
+                            text = stringResource(R.string.hydra_magica_log_btn),
+                            style = MaterialTheme.typography.labelMedium,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
                 }
             }
         }
+    }
+
+    if (showLogDialog) {
+        AlertDialog(
+            onDismissRequest = { showLogDialog = false },
+            title = { Text(stringResource(R.string.hydra_magica_log_title)) },
+            text = {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(max = 320.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    Text(
+                        text = lateLoadLogText,
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        cm.setPrimaryClip(ClipData.newPlainText("late_load_log", lateLoadLogText))
+                        Toast.makeText(context, R.string.hydra_magica_log_copied, Toast.LENGTH_SHORT).show()
+                    }
+                ) {
+                    Text(stringResource(R.string.hydra_magica_log_copy))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLogDialog = false }) {
+                    Text(stringResource(android.R.string.cancel))
+                }
+            },
+        )
     }
 }
 

@@ -40,6 +40,7 @@ import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.activity.viewModels
 import androidx.navigation.NavBackStackEntry
 import androidx.compose.ui.draw.alpha
@@ -54,6 +55,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.unit.Velocity
 import androidx.lifecycle.lifecycleScope
 import kotlin.math.abs
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import com.ramcosta.composedestinations.DestinationsNavHost
 import com.ramcosta.composedestinations.animations.NavHostAnimatedDestinationStyle
@@ -66,6 +68,7 @@ import com.ramcosta.composedestinations.generated.destinations.SuperUserScreenDe
 import com.ramcosta.composedestinations.generated.destinations.SettingScreenDestination
 import com.ramcosta.composedestinations.utils.isRouteOnBackStackAsState
 import com.ramcosta.composedestinations.utils.rememberDestinationsNavigator
+import com.rifsxd.ksunext.BuildConfig
 import com.rifsxd.ksunext.Natives
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ksuApp
@@ -88,6 +91,7 @@ data class ScrollState(
     val isScrollingDown: MutableState<Boolean>,
     val scrollOffset: MutableState<Float>,
     val previousScrollOffset: MutableState<Float>,
+    val isScrolling: MutableState<Boolean> = mutableStateOf(false),
 )
 
 val LocalScrollState = compositionLocalOf<ScrollState?> { null }
@@ -100,10 +104,14 @@ fun rememberScrollConnection(
     previousScrollOffset: MutableState<Float>,
     threshold: Float = 50f
 ): NestedScrollConnection {
-    return remember {
+    val activeScrollState = LocalScrollState.current
+    return remember(activeScrollState) {
         object : NestedScrollConnection {
             override fun onPreScroll(available: Offset, source: NestedScrollSource): Offset {
                 val delta = available.y
+                if (abs(delta) > 1f) {
+                    activeScrollState?.isScrolling?.value = true
+                }
                 
                 // Update scroll offset
                 val newOffset = scrollOffset.value + delta
@@ -123,6 +131,7 @@ fun rememberScrollConnection(
             
             override suspend fun onPostFling(consumed: Velocity, available: Velocity): Velocity {
                 // Reset offset tracking after fling
+                activeScrollState?.isScrolling?.value = false
                 previousScrollOffset.value = scrollOffset.value
                 return super.onPostFling(consumed, available)
             }
@@ -289,22 +298,28 @@ class MainActivity : FragmentActivity() {
                         modifier = Modifier.liquidBackdropSource(ambientBackdrop),
                     )
                 var showSplash by remember { mutableStateOf(enableStartupAnimation) }
-                var splashRotationTarget by remember { mutableStateOf(0f) }
-                val splashRotation by animateFloatAsState(
-                    targetValue = splashRotationTarget,
-                    animationSpec = tween(
-                        durationMillis = 1400,
-                        easing = FastOutSlowInEasing
-                    ),
-                    finishedListener = {
-                        showSplash = false
-                    },
-                    label = "splashRotation"
+                var splashEntered by remember { mutableStateOf(false) }
+                val splashAlpha by animateFloatAsState(
+                    targetValue = if (splashEntered) 1f else 0f,
+                    animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+                    label = "splashAlpha"
+                )
+                val splashScale by animateFloatAsState(
+                    targetValue = if (splashEntered) 1f else 0.94f,
+                    animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+                    label = "splashScale"
+                )
+                val splashOffsetY by animateFloatAsState(
+                    targetValue = if (splashEntered) 0f else 6f,
+                    animationSpec = tween(durationMillis = 380, easing = FastOutSlowInEasing),
+                    label = "splashOffsetY"
                 )
 
                 LaunchedEffect(appLockState.value) {
                     if (!appLockState.value && showSplash) {
-                        splashRotationTarget += 360f * 6
+                        splashEntered = true
+                        delay(540)
+                        showSplash = false
                     }
                 }
 
@@ -321,16 +336,32 @@ class MainActivity : FragmentActivity() {
                             contentAlignment = Alignment.Center
                         ) {
                             Column(
+                                modifier = Modifier.graphicsLayer {
+                                    alpha = splashAlpha
+                                    scaleX = splashScale
+                                    scaleY = splashScale
+                                    translationY = splashOffsetY * density
+                                },
                                 horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.Center
+                                verticalArrangement = Arrangement.spacedBy(12.dp)
                             ) {
                                 Icon(
                                     painter = painterResource(R.drawable.ic_ksu_next),
                                     contentDescription = null,
-                                    tint = androidx.compose.ui.graphics.Color.Unspecified,
-                                    modifier = Modifier
-                                        .size(120.dp)
-                                        .graphicsLayer { rotationZ = splashRotation }
+                                    tint = Color.Unspecified,
+                                    modifier = Modifier.size(68.dp)
+                                )
+                                Text(
+                                    text = "HydraSU",
+                                    style = MaterialTheme.typography.titleMedium,
+                                    fontWeight = FontWeight.SemiBold,
+                                    letterSpacing = 1.sp,
+                                    color = MaterialTheme.colorScheme.onSurface
+                                )
+                                Text(
+                                    text = "v${BuildConfig.VERSION_NAME}",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
                             }
                         }
@@ -371,10 +402,11 @@ class MainActivity : FragmentActivity() {
                         var lastBottomBarIndex by remember { mutableStateOf(0) }
                         var isBottomBarNavigation by remember { mutableStateOf(false) }
 
-                        // Scroll state for bottom bar visibility
+                        // Scroll state for bottom bar visibility & high-refresh glass downgrade
                         val isScrollingDown = remember { mutableStateOf(false) }
                         val scrollOffset = remember { mutableStateOf(0f) }
                         val previousScrollOffset = remember { mutableStateOf(0f) }
+                        val isScrolling = remember { mutableStateOf(false) }
 
                         // Remember the last valid navbar selection (persists across navbar hide/show)
                         val lastValidNavbarSelection = remember { mutableStateOf(0) }
@@ -454,6 +486,7 @@ class MainActivity : FragmentActivity() {
                                         isScrollingDown = isScrollingDown,
                                         scrollOffset = scrollOffset,
                                         previousScrollOffset = previousScrollOffset,
+                                        isScrolling = isScrolling,
                                     ),
                                     LocalNavBarEnabled provides navBarEnabled
                                 ) {

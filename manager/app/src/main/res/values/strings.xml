@@ -668,5 +668,32 @@
     <string name="hydra_magica_home_title">Permissive SELinux detected</string>
     <string name="hydra_magica_home_desc">Start Magica (Beta) to temporarily load kernelsu.ko in memory without patching boot.</string>
     <string name="hydra_rescue_lateload_notice">Jailbreak mode: backup and Fastboot export are read-only and safe. Automatic partition flashing is disabled to protect locked bootloaders.</string>
+    <string name="hydra_magica_log_btn">View late-load log</string>
+    <string name="hydra_magica_log_title">late-load execution log</string>
+    <string name="hydra_magica_log_empty">No late-load log recorded yet.</string>
+    <string name="hydra_magica_log_copy">Copy log</string>
+    <string name="hydra_magica_log_copied">Copied late-load log</string>
+    <string name="hydra_jailbreak_soft_reboot_title">Memory-only jailbreak active</string>
+    <string name="hydra_jailbreak_soft_reboot_desc">Run a soft reboot once to attach Zygisk or LSPosed modules without losing root.</string>
+    <string name="hydra_jailbreak_soft_reboot_btn">Run soft reboot</string>
+    <string name="hydra_audit_title">Per-App Stealth Audit</string>
+    <string name="hydra_audit_desc">Check umount isolation, kernel hide switches, SUSFS alignment, and tmp traces for a target app.</string>
+    <string name="hydra_audit_pick_btn">Select app to audit</string>
+    <string name="hydra_audit_pick_title">Select target app</string>
+    <string name="hydra_audit_search_hint">Search app name or package</string>
+    <string name="hydra_audit_score">Checks passed: %1$d / %2$d</string>
+    <string name="hydra_audit_chk_not_root">Excluded from root allowlist</string>
+    <string name="hydra_audit_chk_umount">Module umount isolation</string>
+    <string name="hydra_audit_chk_kernel">Kernel uname and pathhide</string>
+    <string name="hydra_audit_chk_susfs">SUSFS mounts and prop sync</string>
+    <string name="hydra_audit_chk_selinux">SELinux Enforcing</string>
+    <string name="hydra_audit_chk_tmp">No /data/local/tmp traces</string>
+    <string name="hydra_audit_fix_btn">Enable umount isolation</string>
+    <string name="hydra_audit_fix_ok">Umount isolation enabled for target app</string>
+    <string name="hydra_audit_fix_fail">Could not update app profile</string>
+    <string name="hydra_ext_cards_title">Module Extension Cards</string>
+    <string name="hydra_ext_cards_desc">Declarative cards loaded from enabled modules providing hydra_card.json.</string>
+    <string name="hydra_ext_action_ok">Action completed</string>
+    <string name="hydra_ext_action_fail">Action failed</string>
 </resources>
 <!-- HydraSU build marker -->

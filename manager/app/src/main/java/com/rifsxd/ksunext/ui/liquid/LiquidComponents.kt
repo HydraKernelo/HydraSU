@@ -42,6 +42,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.isSpecified
 import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
@@ -61,12 +63,20 @@ fun LiquidGlassCard(
     onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
+    val isAmoled = MaterialTheme.colorScheme.background == Color.Black
+    val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val cardBg = if (tintColor.isSpecified) {
         tintColor
+    } else if (isAmoled) {
+        Color(0xFF101318)
     } else {
         MaterialTheme.colorScheme.surfaceContainer
     }
-    val borderColor = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    val borderColor = when {
+        isAmoled -> Color.White.copy(alpha = 0.14f)
+        !isDark -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.65f)
+        else -> MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.45f)
+    }
 
     val clickableModifier = if (onClick != null) {
         Modifier.clickable(onClick = onClick)
@@ -163,6 +173,7 @@ fun LiquidButton(
 ) {
     val ambient = LocalAmbientBackdrop.current
     val glassEnabled = LocalLiquidGlassEnabled.current
+    val haptic = LocalHapticFeedback.current
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
@@ -194,7 +205,7 @@ fun LiquidButton(
                         scaleX = scale
                         scaleY = scale
                     }
-                    .alpha(if (enabled) 1f else 0.45f)
+                    .alpha(if (enabled) 1f else 0.52f)
                     .clip(CircleShape)
                     .liquidGlass(
                         backdrop = ambient,
@@ -211,7 +222,10 @@ fun LiquidButton(
                         enabled = enabled,
                         interactionSource = interactionSource,
                         indication = null,
-                        onClick = onClick,
+                        onClick = {
+                            haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onClick()
+                        },
                     )
                     .padding(contentPadding),
                 horizontalArrangement = Arrangement.Center,
@@ -231,11 +245,23 @@ fun LiquidTonalButton(
     content: @Composable RowScope.() -> Unit,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val isAmoled = MaterialTheme.colorScheme.background == Color.Black
+    val borderColor = if (isAmoled) {
+        Color.White.copy(alpha = 0.18f)
+    } else {
+        MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.6f)
+    }
     LiquidButton(
         onClick = onClick,
-        modifier = modifier,
+        modifier = modifier.border(1.dp, borderColor, CircleShape),
         enabled = enabled,
-        tintColor = if (isDark) Color(0xFF182A3C).copy(alpha = 0.46f) else Color.White.copy(alpha = 0.68f),
+        tintColor = if (isAmoled) {
+            Color(0xFF181C22).copy(alpha = 0.82f)
+        } else if (isDark) {
+            Color(0xFF1D222B).copy(alpha = 0.62f)
+        } else {
+            Color.White.copy(alpha = 0.82f)
+        },
         contentColor = MaterialTheme.colorScheme.onSurface,
         contentPadding = contentPadding,
         content = content,
@@ -300,6 +326,7 @@ fun LiquidSwitch(
     enabled: Boolean = true,
 ) {
     val isDark = MaterialTheme.colorScheme.background.luminance() < 0.5f
+    val haptic = LocalHapticFeedback.current
     val progress by animateFloatAsState(
         targetValue = if (checked) 1f else 0f,
         animationSpec = spring(dampingRatio = 0.68f, stiffness = 480f),
@@ -333,7 +360,10 @@ fun LiquidSwitch(
             value = checked,
             enabled = enabled,
             role = Role.Switch,
-            onValueChange = onCheckedChange,
+            onValueChange = { next ->
+                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                onCheckedChange(next)
+            },
         )
     } else {
         Modifier
@@ -343,7 +373,7 @@ fun LiquidSwitch(
         modifier = modifier
             .width(trackW)
             .height(trackH)
-            .alpha(if (enabled) 1f else 0.45f)
+            .alpha(if (enabled) 1f else 0.52f)
             .clip(CircleShape)
             .background(trackColor)
             .border(1.dp, borderColor, CircleShape)

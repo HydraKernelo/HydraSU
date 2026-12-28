@@ -22,7 +22,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.nestedscroll.nestedScroll
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -81,6 +83,7 @@ private enum class HydraCategory(
 fun HydraFeatureScreen(navigator: DestinationsNavigator) {
     val scrollBehavior = TopAppBarDefaults.pinnedScrollBehavior(rememberTopAppBarState())
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
     val ksuVersion = if (Natives.isManager) Natives.version else null
 
@@ -164,7 +167,10 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                     HydraCategory.entries.forEach { cat ->
                         val selected = selectedCategory == cat
                         Surface(
-                            modifier = Modifier.clickable { selectedCategory = cat },
+                            modifier = Modifier.clickable {
+                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                                selectedCategory = cat
+                            },
                             shape = RoundedCornerShape(10.dp),
                             color = if (selected) {
                                 MaterialTheme.colorScheme.onSurface
@@ -222,6 +228,11 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                             )
 
                             HydraScenarioStealthCard(
+                                refreshTick = stealthRefreshTick,
+                                onStateChanged = { stealthRefreshTick++ },
+                            )
+
+                            HydraAppAuditCard(
                                 refreshTick = stealthRefreshTick,
                                 onStateChanged = { stealthRefreshTick++ },
                             )
@@ -318,6 +329,9 @@ fun HydraFeatureScreen(navigator: DestinationsNavigator) {
                         if (ksuVersion != null) {
                             HydraCommunityPresetsCard(
                                 onStealthStateChanged = { stealthRefreshTick++ },
+                            )
+                            HydraModuleExtensionsCard(
+                                refreshTick = stealthRefreshTick,
                             )
                         }
 
@@ -612,6 +626,7 @@ private fun HydraSusfsStealthCard(
     onStealthStateChanged: () -> Unit,
 ) {
     val context = LocalContext.current
+    val haptic = LocalHapticFeedback.current
     val scope = rememberCoroutineScope()
 
     var status by remember { mutableStateOf(HydraSusfsStatus()) }

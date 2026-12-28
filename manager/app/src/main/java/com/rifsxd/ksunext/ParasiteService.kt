@@ -271,6 +271,8 @@ class ParasiteService : Service() {
                 method == "GET" && path == "/api/rescue" -> apiRescueStatus()
                 method == "GET" && path == "/api/rescue/log" -> apiRescueLog()
                 method == "POST" && path == "/api/rescue/backup" -> apiRescueBackup()
+                method == "GET" && path == "/api/hydra/stealth" -> apiHydraStealthStatus()
+                method == "POST" && path == "/api/hydra/scenario" -> apiHydraScenario(body)
                 method == "POST" && path == "/api/app/root" -> apiAppRoot(body)
                 method == "POST" && path == "/api/app/profile" -> apiProfileSet(body)
                 method == "POST" && path == "/api/module/toggle" -> apiModuleToggle(body)
@@ -689,7 +691,7 @@ class ParasiteService : Service() {
             .put("moduleDir", modDir)
             .toString()
         val hydraJson = JSONObject()
-            .put("version", "2.14")
+            .put("version", "2.18")
             .put("mode", "parasite")
             .put("stealth", true)
             .toString()
@@ -844,6 +846,62 @@ class ParasiteService : Service() {
             try { j.put("config", JSONObject(cfgOut)) } catch (_: Exception) {}
         }
         return json(j.toString())
+    }
+
+    // ───────── 隐匿状态与场景预设 ─────────
+    private fun apiHydraStealthStatus(): Triple<Int, String, ByteArray> {
+        val unameHide = runCatching { Natives.isHydraUnameEnabled() }.getOrDefault(false)
+        val pathHide = runCatching { Natives.isHydraPathhideEnabled() }.getOrDefault(false)
+        val selinuxHide = runCatching { Natives.isSelinuxHideEnabled() }.getOrDefault(false)
+        val avcSpoof = runCatching { Natives.isAvcSpoofEnabled() }.getOrDefault(false)
+        val isLateLoad = runCatching { Natives.isLateLoadMode }.getOrDefault(false)
+        val susfsLoaded = Shell.cmd("[ -d /sys/module/susfs_guard_lkm ] && echo 1 || echo 0")
+            .exec().out.joinToString("").trim() == "1"
+        val scenario = Shell.cmd("cat /data/adb/hydra/active_scenario 2>/dev/null")
+            .exec().out.joinToString("").trim()
+        return json(
+            JSONObject()
+                .put("ok", true)
+                .put("unameHide", unameHide)
+                .put("pathHide", pathHide)
+                .put("selinuxHide", selinuxHide)
+                .put("avcSpoof", avcSpoof)
+                .put("susfsLoaded", susfsLoaded)
+                .put("activeScenario", scenario)
+                .put("isLateLoad", isLateLoad)
+                .toString()
+        )
+    }
+
+    private fun apiHydraScenario(body: String): Triple<Int, String, ByteArray> {
+        val f = formMap(body)
+        val scenario = (f["scenario"] ?: "").trim().lowercase()
+        if (scenario !in setOf("banking", "gaming", "daily")) {
+            return json("""{"ok":false,"error":"invalid scenario"}""")
+        }
+        val (unameFlag, pathFlag, hideMounts, avcFlag, syncFlag) = when (scenario) {
+            "banking" -> listOf("1", "1", "1", "1", "1")
+            "gaming" -> listOf("1", "1", "1", "0", "1")
+            else -> listOf("1", "1", "0", "0", "0")
+        }
+        Shell.cmd(
+            "mkdir -p /data/adb/hydra && " +
+                "printf '%s\\n' '$scenario' > /data/adb/hydra/active_scenario && " +
+                "printf '%s\\n' '$unameFlag' > /data/adb/hydra/uname_hide && " +
+                "printf '%s\\n' '$pathFlag' > /data/adb/hydra/pathhide_enable && " +
+                "/data/adb/ksu/bin/ksud feature set 10004 $unameFlag >/dev/null 2>&1; " +
+                "/data/adb/ksu/bin/ksud feature set 10005 $pathFlag >/dev/null 2>&1; " +
+                "/data/adb/ksu/bin/ksud feature set 10003 $avcFlag >/dev/null 2>&1; " +
+                "/data/adb/ksu/bin/ksud susfs hide-mounts $hideMounts >/dev/null 2>&1; " +
+                "/data/adb/ksu/bin/ksud susfs sync-props $syncFlag >/dev/null 2>&1; true"
+        ).exec()
+        return json(
+            JSONObject()
+                .put("ok", true)
+                .put("scenario", scenario)
+                .put("message", "已切换场景预设: $scenario")
+                .toString()
+        )
     }
 
     // ───────── 兼容旧端点 ─────────

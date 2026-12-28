@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-STANDALONE_ZIP = REPO_ROOT / "manager" / "app" / "src" / "main" / "assets" / "modules" / "HydraSU_Standalone_Console_v3.5.zip"
+STANDALONE_ZIP = REPO_ROOT / "manager" / "app" / "src" / "main" / "assets" / "modules" / "HydraSU_Standalone_Console_v3.6.zip"
 DEMO_MODULE_DIR = REPO_ROOT / "community" / "demo-module"
 RES_DIR = REPO_ROOT / "manager" / "app" / "src" / "main" / "res"
 SRC_DIR = REPO_ROOT / "manager" / "app" / "src" / "main" / "java" / "com" / "rifsxd" / "ksunext"
@@ -77,7 +77,7 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
             assert req in names, f"Standalone zip missing required entry: {req}"
 
         prop_text = zf.read("module.prop").decode("utf-8")
-        assert "version=v3.5" in prop_text, f"Expected version=v3.5 in module.prop, got:\n{prop_text}"
+        assert "version=v3.6" in prop_text, f"Expected version=v3.6 in module.prop, got:\n{prop_text}"
 
         with tempfile.TemporaryDirectory(prefix="hydra_reg_") as td:
             tmp_dir = Path(td)
@@ -147,7 +147,7 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
 
             # 1. ping=1
             st, _, body = invoke_cgi("GET", query_string="ping=1")
-            assert st == 200 and "pong v3.5" in body, f"ping failed: st={st}, body={body!r}"
+            assert st == 200 and "pong v3.6" in body, f"ping failed: st={st}, body={body!r}"
 
             # 2. Invalid token -> 403
             st, _, body = invoke_cgi("GET", query_string="u=invalidtoken&api=/status")
@@ -183,13 +183,29 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
             log_obj = json.loads(body)
             assert log_obj["ok"] is True and "rescue test ok" in log_obj["log"]
 
-    print("[PASS] Standalone Console v3.5 syntax & live CGI smoke tests passed")
+            # 8. Valid /hydra/stealth
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/hydra/stealth")
+            assert st == 200, f"/hydra/stealth failed: st={st}, body={body!r}"
+            st_obj = json.loads(body)
+            assert st_obj["ok"] is True and "unameHide" in st_obj and "activeScenario" in st_obj
+
+            # 9. Valid /hydra/scenario
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/hydra/scenario&scenario=banking")
+            assert st == 200, f"/hydra/scenario failed: st={st}, body={body!r}"
+            sc_obj = json.loads(body)
+            assert sc_obj["ok"] is True and sc_obj["scenario"] == "banking"
+            assert (hydra_dir / "active_scenario").read_text(encoding="utf-8").strip() == "banking"
+
+    print("[PASS] Standalone Console v3.6 syntax & live CGI smoke tests passed")
 
 
 def check_demo_module(sh_bin: str) -> None:
     assert DEMO_MODULE_DIR.is_dir(), f"Missing demo module directory: {DEMO_MODULE_DIR}"
-    for req in ("module.prop", "hydra_stealth.conf", "customize.sh", "action.sh", "webroot/index.html", "README.md"):
+    for req in ("module.prop", "hydra_stealth.conf", "hydra_card.json", "customize.sh", "action.sh", "webroot/index.html", "README.md"):
         assert (DEMO_MODULE_DIR / req).is_file(), f"Missing demo module file: {req}"
+    card_obj = json.loads((DEMO_MODULE_DIR / "hydra_card.json").read_text(encoding="utf-8"))
+    for k in ("schema", "title", "subtitle", "actions"):
+        assert k in card_obj, f"hydra_card.json missing {k}"
     with tempfile.TemporaryDirectory(prefix="hydra_demo_") as td:
         tmp_dir = Path(td)
         for sh_rel in ("customize.sh", "action.sh"):
@@ -525,6 +541,58 @@ def check_v217_fixes() -> None:
     print("[PASS] v2.17 backstack fix, browser console default OFF & jailbreak rescue guard checks passed")
 
 
+def check_v218_features() -> None:
+    selinux_c = (REPO_ROOT / "kernel" / "feature" / "selinux_hide.c").read_text(encoding="utf-8")
+    assert "int ret = orig_sel_open_handle_status(inode, filp);\n    if (ret)\n        return ret;" in selinux_c
+
+    boot_patch_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "boot_patch.rs").read_text(encoding="utf-8")
+    assert "version.0 == 5 && version.1 >= 10 || version.0 > 5" in boot_patch_rs
+
+    soft_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "soft_reboot.rs").read_text(encoding="utf-8")
+    assert "crashrecovery.rescue_boot_count" in soft_rs
+    assert "rustix::fs::sync();" in soft_rs
+
+    late_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "late_load.rs").read_text(encoding="utf-8")
+    for tok in ("/data/adb/hydra/late_load.log", "susfsd::load_if_autoload_enabled()", "susfsd::init_stealth_on_boot()"):
+        assert tok in late_rs, f"late_load.rs missing {tok}"
+
+    main_act = (SRC_DIR / "ui" / "MainActivity.kt").read_text(encoding="utf-8")
+    assert "360f * 6" not in main_act, "MainActivity still has old spinning splash"
+    assert "isScrolling: MutableState<Boolean>" in main_act
+
+    lg = (SRC_DIR / "ui" / "liquid" / "LiquidGlass.kt").read_text(encoding="utf-8")
+    assert "isScrolling" in lg
+    assert "0xFF6CC8FF" not in lg
+
+    assert (SRC_DIR / "ui" / "screen" / "HydraAppAuditCard.kt").is_file()
+    assert (SRC_DIR / "ui" / "screen" / "HydraModExtCard.kt").is_file()
+    feat_kt = (SRC_DIR / "ui" / "screen" / "HydraFeatureScreen.kt").read_text(encoding="utf-8")
+    assert "HydraAppAuditCard(" in feat_kt and "HydraModuleExtensionsCard(" in feat_kt
+
+    parasite_kt = (SRC_DIR / "ParasiteService.kt").read_text(encoding="utf-8")
+    assert '"/api/hydra/stealth"' in parasite_kt and '"/api/hydra/scenario"' in parasite_kt
+
+    new_keys = (
+        "hydra_magica_log_btn", "hydra_magica_log_title", "hydra_magica_log_empty",
+        "hydra_magica_log_copy", "hydra_magica_log_copied",
+        "hydra_jailbreak_soft_reboot_title", "hydra_jailbreak_soft_reboot_desc", "hydra_jailbreak_soft_reboot_btn",
+        "hydra_audit_title", "hydra_audit_desc", "hydra_audit_pick_btn", "hydra_audit_pick_title",
+        "hydra_audit_search_hint", "hydra_audit_score",
+        "hydra_audit_chk_not_root", "hydra_audit_chk_umount", "hydra_audit_chk_kernel",
+        "hydra_audit_chk_susfs", "hydra_audit_chk_selinux", "hydra_audit_chk_tmp",
+        "hydra_audit_fix_btn", "hydra_audit_fix_ok", "hydra_audit_fix_fail",
+        "hydra_ext_cards_title", "hydra_ext_cards_desc", "hydra_ext_action_ok", "hydra_ext_action_fail",
+    )
+    for res_dir in ("values", "values-zh-rCN"):
+        xml_txt = (REPO_ROOT / "manager" / "app" / "src" / "main" / "res" / res_dir / "strings.xml").read_text(encoding="utf-8")
+        for key in new_keys:
+            m = re.search(rf'name="{key}">(.*?)</string>', xml_txt, re.S)
+            assert m, f"Missing {key} in {res_dir}/strings.xml"
+            assert "!" not in m.group(1) and "！" not in m.group(1)
+
+    print("[PASS] v2.18 upstream patches, minimalist splash, late-load loop, app audit, ext cards & console v3.6 checks passed")
+
+
 def main() -> int:
     sh_bin = find_sh()
     check_standalone_archive_and_cgi(sh_bin)
@@ -536,6 +604,7 @@ def main() -> int:
     check_v215_fixes()
     check_v216_magica_beta()
     check_v217_fixes()
+    check_v218_features()
     print("\nALL HYDRASU REGRESSION CHECKS PASSED")
     return 0
 
