@@ -77,7 +77,7 @@ private fun loadAuditableApps(context: Context): List<AuditAppItem> {
         .toList()
 }
 
-private fun runAppStealthAudit(app: AuditAppItem): AppAuditResult {
+private suspend fun runAppStealthAudit(app: AuditAppItem): AppAuditResult {
     val profile = runCatching { Natives.getAppProfile(app.pkg, app.uid) }.getOrNull()
     val allowSu = profile?.allowSu == true
     val umountEnabled = runCatching {
