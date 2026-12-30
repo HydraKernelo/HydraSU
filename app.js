@@ -3,28 +3,28 @@
 
   var REPO = "HydraKernelo/HydraSU";
   var FALLBACK = {
-    tag: "v2.18",
-    code: "40218",
-    date: "2026-12-28",
+    tag: "v2.19",
+    code: "40219",
+    date: "2026-12-30",
     assets: {
       apk: {
-        name: "HydraSU_2.18_40218-release.apk",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.18/HydraSU_2.18_40218-release.apk",
-        size: 24377338
+        name: "HydraSU_2.19_40219-release.apk",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.19/HydraSU_2.19_40219-release.apk",
+        size: 24410163
       },
       lkm: {
-        name: "HydraSU_v2.18_LKM_all_kmi.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.18/HydraSU_v2.18_LKM_all_kmi.zip",
-        size: 3257398
+        name: "HydraSU_v2.19_LKM_all_kmi.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.19/HydraSU_v2.19_LKM_all_kmi.zip",
+        size: 3258521
       },
       console: {
-        name: "HydraSU_Standalone_Console_v3.6.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.18/HydraSU_Standalone_Console_v3.6.zip",
-        size: 1184785
+        name: "HydraSU_Standalone_Console_v3.7.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.19/HydraSU_Standalone_Console_v3.7.zip",
+        size: 1187180
       },
       autostart: {
         name: "HydraSU_AutoStart_v2.5.zip",
-        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.18/HydraSU_AutoStart_v2.5.zip",
+        url: "https://github.com/HydraKernelo/HydraSU/releases/download/v2.19/HydraSU_AutoStart_v2.5.zip",
         size: 2239
       }
     }
@@ -185,6 +185,8 @@
       "road.r11d": "Fix the Hydra tab back-to-launcher loop, default ParasiteService browser console to OFF, and block partition flashing in ksud rescue restore during late-load mode with a read-only UI notice.",
       "road.r12t": "Minimalist Splash, Jailbreak Loop, Audit & Console v3.6",
       "road.r12d": "Add restrained fade-in startup animation, SUSFS replay and persistent late-load logs, upstream PR #4128/#4109/#4081/#4124, 6-point per-app stealth audit, declarative hydra_card.json module cards, dual console v3.6 scenario switching, and liquid glass scroll-time optimization.",
+      "road.r13t": "Upstream Fixes, Quick Tile, Batch Audit v2 & Console v3.7",
+      "road.r13d": "Sync PR #4141/#4137/#4133; add Quick Settings Quiet Mode tile; sensitive app batch scanning, non-root batch umount isolation, and report export; hydrasu-card-v1 validator and three-way parity across Manager, ParasiteService, and Standalone Console v3.7 with synced community docs.",
       "faq.title": "Frequently Asked Questions",
       "faq.q1": "Why did kernel name hiding not apply immediately after updating the APK",
       "faq.a1": "Updating the APK does not replace the kernelsu.ko flashed inside your boot image. Tap Home -> Install -> Direct Install and reboot once so the v2.07+ kernel module takes over.",
