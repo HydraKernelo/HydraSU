@@ -909,7 +909,7 @@ class ParasiteService : Service() {
     private fun apiHydraCards(): Triple<Int, String, ByteArray> {
         val listOut = runCatching {
             Shell.cmd(
-                "for f in /data/adb/modules/*/hydra_card.json; do [ -f \"$f\" ] || continue; d=$(dirname \"$f\"); [ -f \"$d/disable\" ] && continue; echo \"$d\"; done 2>/dev/null"
+                "for f in /data/adb/modules/*/hydra_card.json; do [ -f \"\$f\" ] || continue; d=\$(dirname \"\$f\"); [ -f \"\$d/disable\" ] && continue; echo \"\$d\"; done 2>/dev/null"
             ).exec().out.map { it.trim() }.filter { it.isNotEmpty() }
         }.getOrDefault(emptyList())
         val arr = JSONArray()
