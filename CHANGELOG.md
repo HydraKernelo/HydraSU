@@ -2,6 +2,20 @@
 
 All notable changes to HydraSU are documented in this file.
 
+## v2.19 (versionCode: 40219) — 2026-12-30
+
+### Added & Synced
+- **Upstream Stability Patches**:
+  - `kernel/feature/selinux_hide.c`: Synced `tiann/KernelSU` PR #4141 (`READ_ONCE` callback reads, `hook_selinux_write` helper, preserve originals on unhook, slot-equality guards).
+  - `userspace/ksud`: Synced PR #4137 (`ensure_module_dir` enforcing `0o755` with `O_DIRECTORY | O_NOFOLLOW` via `init_module_dirs()` in `post-fs-data`, `late-load`, and module install).
+  - `WebUIActivity.kt`: Synced PR #4133 (`DOCUMENT_START_SCRIPT` bridge wrapper retention and assigning `webviewInterface` before `addJavascriptInterface`).
+- **Quick Settings Quiet Mode Tile (`HydraQuietTileService`)**: Added Android 7.0+ Quick Settings tile for one-tap Quiet Inspection Mode toggle without opening the Manager, with live state/subtitle refresh and ProGuard keep rule.
+- **Per-App Stealth Audit v2 (`HydraAppAuditCard.kt`)**: Added one-tap batch scanning across banking, payment, gaming, and detector apps, safe one-tap batch `umountModules` isolation for non-root apps only, and plain-text audit report copy for single and batch checks.
+- **Declarative Module Cards Three-Way Parity & Dual Console `v3.7`**:
+  - Added `parseHydraCardJson()` validator, empty-state hint, and live JSON preview/validator dialog in `HydraModExtCard.kt`.
+  - Upgraded `ParasiteService.kt` and `HydraSU_Standalone_Console_v3.7.zip` (`versionCode=24`) with `GET /api/hydra/cards` and `POST /api/hydra/card/action` (server-side `hydra_card.json` command lookup only), `status`-tab auto rendering, and `window.hydra` version `2.19`.
+- **Community Docs Sync**: Updated `community/hydra-module-guide.md` and `community/device-matrix.json` to `v2.19` / `v3.7`.
+
 ## v2.18 (versionCode: 40218) — 2026-12-28
 
 ### Added & Optimized

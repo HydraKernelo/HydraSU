@@ -4,7 +4,7 @@
 
 [官方网站](https://hydrasu.bot.cd/) · [Releases 下载](https://github.com/HydraKernelo/HydraSU/releases) · [发展路线图](ROADMAP.md) · [Telegram 频道 @hydrasuzzz](https://t.me/hydrasuzzz) · [GPL-3.0](LICENSE)
 
-> 当前正式 Release 与主线版本：`v2.18`（`versionCode: 40218`，分支 `dev`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
+> 当前正式 Release 与主线版本：`v2.19`（`versionCode: 40219`，分支 `dev`）· 免费、开源、无广告、遵循 GPL-3.0 协议。
 
 [更新日志](CHANGELOG.md) · [贡献指南](CONTRIBUTING.md) · [模块适配指南](community/hydra-module-guide.md) · [发布通知接入](docs/NOTIFY_SETUP.md)
 
@@ -39,12 +39,12 @@
 ### 隐匿体检、清痕与多外观伪装
 - **LKM 能力实时探活**：内核隐匿中心自动检测当前加载驱动是否具备 `hydra_uname` 与 `hydra_pathhide` 能力，遇到旧版 LKM 时直接高亮提示升级。
 - **隐匿体检与一键清痕**：自动检测 ADB / 无线调试、SELinux 状态、`/data/local/tmp` 与 Magisk 残留、TrickyStore / Zygisk 环境，并支持一键清理临时目录残留。
-- **一键「临检静音模式」**：遇到临时检查时一键关闭调试端口、敏感日志与对外暴露项并自动保存状态快照，检查结束后可一键恢复原状。
+- **一键「临检静音模式」与下拉快捷磁贴**：遇到临时检查时支持在管理器或 Android 下拉控制中心「临检静音」磁贴（`HydraQuietTileService`）一键关闭调试端口、敏感日志与对外暴露项并自动保存状态快照，检查结束后一键恢复原状。
 - **探测审计与 4 套系统外观伪装**：支持 `sulog` / AVC 探测记录排查，并提供「系统更新 / 日历 / 计算器 / 笔记」4 套桌面伪装及隐藏桌面图标能力。
 
 ### 双模式浏览器控制台
 - **寄生工作台**：在管理器进程内托管 `http://127.0.0.1:38214/` 本地控制台（Token 路径鉴权，支持 PWA 添加至主屏），完整提供状态概览、超级用户授权、模块管理与日志查看；开关关闭后即刻停服并拦截自启拉起。
-- **极致隐藏 · 无管理器模式**：独立 `Hydra` 页向导一键刷入 `AutoStart v2.5`（含 MIUI 冻结豁免与双模式互斥仲裁）与 `Standalone Console v3.5`（自带 busybox HTTP + `/modweb/` WebUI 兼容垫片自动注入 + 救砖状态/双槽备份/日志接口）；重启并复制持久化密钥（`/data/adb/hydra/token`）后即可彻底卸载管理器 App，直接通过浏览器管理 Root 与模块。
+- **极致隐藏 · 无管理器模式**：独立 `Hydra` 页向导一键刷入 `AutoStart v2.5`（含 MIUI 冻结豁免与双模式互斥仲裁）与 `Standalone Console v3.7`（自带 busybox HTTP + `/modweb/` WebUI 兼容垫片自动注入 + 救砖状态/双槽备份/日志接口 + 声明式 `hydra_card.json` 模块卡片渲染）；重启并复制持久化密钥（`/data/adb/hydra/token`）后即可彻底卸载管理器 App，直接通过浏览器管理 Root 与模块。
 - 二者在系统层互斥，避免端口与服务抢占冲突。
 
 ### 原生液态玻璃界面与多源更新检测
@@ -52,7 +52,7 @@
 - **主页 LKM 与多源 APK 更新检测**：主页自动对比当前运行的 LKM 版本与 APK 内置版本，落后时直接提示刷入新版 LKM；内置 GitHub API、镜像代理（`gh-proxy.com` / `ghfast.top`）及 jsDelivr 多源更新检查，优化国内网络可用性。
 
 ### 模块生态兼容、双语与安全护栏（v2.09–v2.12）
-- **零改动兼容上游与模块 WebUI**：原生支持标准 KernelSU Magic Mount 与 Metamodule；寄生工作台与 `Standalone Console v3.5` 会在 `/modweb/<id>/` 自动注入 `modbridge.js` 与 `window.hydra`，第三方模块无需单独适配即可直接在浏览器打开 WebUI。
+- **零改动兼容上游与模块 WebUI**：原生支持标准 KernelSU Magic Mount 与 Metamodule；寄生工作台与 `Standalone Console v3.7` 会在 `/modweb/<id>/` 自动注入 `modbridge.js` 与 `window.hydra`，第三方模块无需单独适配即可直接在浏览器打开 WebUI；并支持通过 `hydra_card.json`（`hydrasu-card-v1`）在管理器、寄生工作台与独立控制台三端渲染原生状态与动作卡片。
 - **独立 `Hydra` 标签页与 SUSFS 内核隐蔽引擎**：
   - 底部第 5 个专属 `Hydra` 标签页集中管理隐蔽状态、健康体检、内核级 `uname` / `pathhide` 与 `SUSFS v2.3.0` 控制（`hide-mounts`、`AVC` 日志伪装、`Bootconfig/Cmdline` 本机脱敏绿色预设、自定义 `sus_path` / `sus_map`），支持开机自动重放与 `resetprop` 一致性联锁对齐 `ro.boot.*`。
   - **模块自动适配**：自动扫描已启用模块的 `hydra_stealth.conf`（可选声明）及 `zygisk/*.so` 动态库生成托管规则，模块禁用或卸载后自动清理零残留，并检测 Metamodule 冲突。
@@ -86,7 +86,7 @@
 | 管理器 App | 保留 | 可彻底卸载删除 |
 | 服务提供方 | 管理器进程内本地服务 | 独立控制台模块（自带 busybox HTTP） |
 | 桌面与包名痕迹 | 保留（可配合隐藏桌面图标） | 无应用列表与包名扫描痕迹 |
-| 核心组件 | 管理器内置服务 | `AutoStart v2.5` + `Standalone Console v3.5` |
+| 核心组件 | 管理器内置服务 | `AutoStart v2.5` + `Standalone Console v3.7` |
 | 适用场景 | 日常高频使用 | 交机、强包名扫描与极致隐蔽场景 |
 
 - **开启寄生工作台**：设置 → 开启「寄生工作台」→ 复制完整 Token 访问地址 → 在浏览器打开或添加至主屏幕。
