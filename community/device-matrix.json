@@ -1,6 +1,11 @@
 {
-  "matrixVersion": "2.12",
-  "updatedAt": "2026-12-18",
+  "matrixVersion": "2.19",
+  "updatedAt": "2026-12-30",
+  "consoleVersion": "v3.7",
+  "rescueShield": "supported (v2.13+)",
+  "magicaBeta": "supported on Permissive GKI (v2.16+)",
+  "quickTile": "supported (HydraQuietTileService, API 24+, v2.19+)",
+  "declarativeCards": "hydrasu-card-v1 (Manager + ParasiteService + Standalone Console v3.7)",
   "architecture": "arm64-v8a / x86_64 / riscv64 (Manager UI + ksud)",
   "targets": [
     {
@@ -9,8 +14,10 @@
       "kernelBranch": "5.10",
       "lkmArtifact": "android12-5.10_kernelsu.ko",
       "susfsArtifact": "android12-5.10_susfs_guard_lkm.ko",
-      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide) / 10006 (rescue)",
       "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "rescueShield": "supported (v2.13+)",
+      "magicaBeta": "supported on Permissive GKI (v2.16+)",
       "status": "supported"
     },
     {
@@ -19,8 +26,10 @@
       "kernelBranch": "5.10",
       "lkmArtifact": "android13-5.10_kernelsu.ko",
       "susfsArtifact": "android13-5.10_susfs_guard_lkm.ko",
-      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide) / 10006 (rescue)",
       "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "rescueShield": "supported (v2.13+)",
+      "magicaBeta": "supported on Permissive GKI (v2.16+)",
       "status": "supported"
     },
     {
@@ -29,8 +38,10 @@
       "kernelBranch": "5.15",
       "lkmArtifact": "android13-5.15_kernelsu.ko",
       "susfsArtifact": "android13-5.15_susfs_guard_lkm.ko",
-      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide) / 10006 (rescue)",
       "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "rescueShield": "supported (v2.13+)",
+      "magicaBeta": "supported on Permissive GKI (v2.16+)",
       "status": "supported"
     },
     {
@@ -39,8 +50,10 @@
       "kernelBranch": "5.15",
       "lkmArtifact": "android14-5.15_kernelsu.ko",
       "susfsArtifact": "android14-5.15_susfs_guard_lkm.ko",
-      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide) / 10006 (rescue)",
       "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "rescueShield": "supported (v2.13+)",
+      "magicaBeta": "supported on Permissive GKI (v2.16+)",
       "status": "supported"
     },
     {
@@ -49,8 +62,10 @@
       "kernelBranch": "6.1",
       "lkmArtifact": "android14-6.1_kernelsu.ko",
       "susfsArtifact": "android14-6.1_susfs_guard_lkm.ko",
-      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide) / 10006 (rescue)",
       "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "rescueShield": "supported (v2.13+)",
+      "magicaBeta": "supported on Permissive GKI (v2.16+)",
       "status": "supported"
     },
     {
@@ -59,8 +74,10 @@
       "kernelBranch": "6.6",
       "lkmArtifact": "android15-6.6_kernelsu.ko",
       "susfsArtifact": "android15-6.6_susfs_guard_lkm.ko",
-      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide) / 10006 (rescue)",
       "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "rescueShield": "supported (v2.13+)",
+      "magicaBeta": "supported on Permissive GKI (v2.16+)",
       "status": "supported"
     },
     {
@@ -69,8 +86,10 @@
       "kernelBranch": "6.12",
       "lkmArtifact": "android16-6.12_kernelsu.ko",
       "susfsArtifact": "android16-6.12_susfs_guard_lkm.ko",
-      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide) / 10006 (rescue)",
       "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "rescueShield": "supported (v2.13+)",
+      "magicaBeta": "supported on Permissive GKI (v2.16+)",
       "status": "supported"
     },
     {
@@ -79,8 +98,10 @@
       "kernelBranch": "6.18",
       "lkmArtifact": "android17-6.18_kernelsu.ko",
       "susfsArtifact": "android17-6.18_susfs_guard_lkm.ko",
-      "hydraIoctl": "10004 (uname) / 10005 (pathhide)",
+      "hydraIoctl": "10004 (uname) / 10005 (pathhide) / 10006 (rescue)",
       "kpmStatus": "Beta (requires KPM-enabled kernel runtime; staged verification always available)",
+      "rescueShield": "supported (v2.13+)",
+      "magicaBeta": "supported on Permissive GKI (v2.16+)",
       "status": "supported"
     }
   ]

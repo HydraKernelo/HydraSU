@@ -25,6 +25,8 @@ import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.webkit.WebViewAssetLoader
+import androidx.webkit.WebViewCompat
+import androidx.webkit.WebViewFeature
 import com.rifsxd.ksunext.R
 import com.rifsxd.ksunext.ui.util.createRootShell
 import com.rifsxd.ksunext.ui.viewmodel.SuperUserViewModel
@@ -42,6 +44,18 @@ import java.util.Locale
 import androidx.fragment.app.FragmentActivity
 import androidx.compose.ui.Modifier
 import androidx.compose.foundation.layout.fillMaxSize
+
+// Workaround: https://chromium-review.googlesource.com/c/chromium/src/+/9053421
+private const val RETAIN_BRIDGE_WRAPPERS = """
+    (() => {
+        const ksu = window.ksu;
+        if (!ksu) return;
+        const fos = typeof ksu.fileOutputStream === 'function' ? ksu.fileOutputStream() : null;
+        Object.defineProperty(window, Symbol(), {
+            value: [ksu, fos]
+        });
+    })();
+"""
 
 @SuppressLint("SetJavaScriptEnabled")
 class WebUIActivity : FragmentActivity() {
@@ -218,10 +232,18 @@ class WebUIActivity : FragmentActivity() {
             settings.domStorageEnabled = true
             settings.allowFileAccess = false
 
+            webviewInterface = WebViewInterface(this@WebUIActivity, this, moduleDir)
             addJavascriptInterface(
-                WebViewInterface(this@WebUIActivity, this, moduleDir),
+                webviewInterface,
                 "ksu"
             )
+            if (WebViewFeature.isFeatureSupported(WebViewFeature.DOCUMENT_START_SCRIPT)) {
+                WebViewCompat.addDocumentStartJavaScript(
+                    this,
+                    RETAIN_BRIDGE_WRAPPERS,
+                    setOf("https://mui.kernelsu.org"),
+                )
+            }
 
             webChromeClient = object : WebChromeClient() {
 

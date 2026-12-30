@@ -695,5 +695,24 @@
     <string name="hydra_ext_cards_desc">Declarative cards loaded from enabled modules providing hydra_card.json.</string>
     <string name="hydra_ext_action_ok">Action completed</string>
     <string name="hydra_ext_action_fail">Action failed</string>
+    <string name="hydra_quiet_tile_label">Quiet Mode</string>
+    <string name="hydra_quiet_tile_on">Active</string>
+    <string name="hydra_quiet_tile_off">Inactive</string>
+    <string name="hydra_quiet_tile_unavailable">Root unavailable</string>
+    <string name="hydra_audit_batch_btn">Batch scan</string>
+    <string name="hydra_audit_batch_running">Scanning...</string>
+    <string name="hydra_audit_batch_summary">Sensitive apps: %1$d | Isolated: %2$d | Unisolated: %3$d | Rooted: %4$d</string>
+    <string name="hydra_audit_batch_empty">No matching banking, payment, gaming, or detector apps found.</string>
+    <string name="hydra_audit_batch_global_warn">Global stealth checks needing attention: %1$d</string>
+    <string name="hydra_audit_batch_fix_btn">Isolate %1$d apps</string>
+    <string name="hydra_audit_batch_fix_done">Enabled umount isolation for %1$d apps</string>
+    <string name="hydra_audit_copy_report">Copy report</string>
+    <string name="hydra_audit_report_copied">Audit report copied</string>
+    <string name="hydra_ext_cards_empty">No enabled module provides hydra_card.json yet. Use the validator below to test your card schema.</string>
+    <string name="hydra_ext_validate_btn">Validate and preview JSON</string>
+    <string name="hydra_ext_validate_title">Validate hydra_card.json</string>
+    <string name="hydra_ext_validate_pass">Schema valid (hydrasu-card-v1)</string>
+    <string name="hydra_ext_validate_fail">Validation error</string>
+    <string name="hydra_ext_validate_sample">Load sample</string>
 </resources>
 <!-- HydraSU build marker -->

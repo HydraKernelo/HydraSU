@@ -25,7 +25,7 @@ import zipfile
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-STANDALONE_ZIP = REPO_ROOT / "manager" / "app" / "src" / "main" / "assets" / "modules" / "HydraSU_Standalone_Console_v3.6.zip"
+STANDALONE_ZIP = REPO_ROOT / "manager" / "app" / "src" / "main" / "assets" / "modules" / "HydraSU_Standalone_Console_v3.7.zip"
 DEMO_MODULE_DIR = REPO_ROOT / "community" / "demo-module"
 RES_DIR = REPO_ROOT / "manager" / "app" / "src" / "main" / "res"
 SRC_DIR = REPO_ROOT / "manager" / "app" / "src" / "main" / "java" / "com" / "rifsxd" / "ksunext"
@@ -77,7 +77,7 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
             assert req in names, f"Standalone zip missing required entry: {req}"
 
         prop_text = zf.read("module.prop").decode("utf-8")
-        assert "version=v3.6" in prop_text, f"Expected version=v3.6 in module.prop, got:\n{prop_text}"
+        assert "version=v3.7" in prop_text, f"Expected version=v3.7 in module.prop, got:\n{prop_text}"
 
         with tempfile.TemporaryDirectory(prefix="hydra_reg_") as td:
             tmp_dir = Path(td)
@@ -104,6 +104,19 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
             (con_www / "app.html").write_text("<html><head></head><body>Console</body></html>", encoding="utf-8")
             (mods_dir / "demo_mod" / "module.prop").write_text(
                 "id=demo_mod\nname=Demo Module\nversion=v1.0\nauthor=HydraSU\ndescription=Test WebUI\n",
+                encoding="utf-8",
+            )
+            (mods_dir / "demo_mod" / "hydra_card.json").write_text(
+                json.dumps({
+                    "schema": "hydrasu-card-v1",
+                    "title": "Demo Card",
+                    "subtitle": "CGI test card",
+                    "statusCmd": "echo active",
+                    "actions": [
+                        {"label": "Check", "cmd": "echo card-ok"},
+                        {"label": "Id", "cmd": "echo $KSU_MODULE"},
+                    ],
+                }),
                 encoding="utf-8",
             )
             (demo_web / "index.html").write_text(
@@ -147,7 +160,7 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
 
             # 1. ping=1
             st, _, body = invoke_cgi("GET", query_string="ping=1")
-            assert st == 200 and "pong v3.6" in body, f"ping failed: st={st}, body={body!r}"
+            assert st == 200 and "pong v3.7" in body, f"ping failed: st={st}, body={body!r}"
 
             # 2. Invalid token -> 403
             st, _, body = invoke_cgi("GET", query_string="u=invalidtoken&api=/status")
@@ -196,7 +209,30 @@ def check_standalone_archive_and_cgi(sh_bin: str) -> None:
             assert sc_obj["ok"] is True and sc_obj["scenario"] == "banking"
             assert (hydra_dir / "active_scenario").read_text(encoding="utf-8").strip() == "banking"
 
-    print("[PASS] Standalone Console v3.6 syntax & live CGI smoke tests passed")
+            # 10. Valid /hydra/cards
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/hydra/cards")
+            assert st == 200, f"/hydra/cards failed: st={st}, body={body!r}"
+            cards_obj = json.loads(body)
+            assert cards_obj["ok"] is True and len(cards_obj["cards"]) == 1, f"cards mismatch: {cards_obj}"
+            demo_card = cards_obj["cards"][0]
+            assert demo_card["id"] == "demo_mod" and demo_card["title"] == "Demo Card" and demo_card["status"] == "active"
+            assert len(demo_card["actions"]) == 2 and demo_card["actions"][0]["label"] == "Check"
+
+            # 11. Valid /hydra/card/action (server-side lookup)
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/hydra/card/action&id=demo_mod&index=0")
+            assert st == 200, f"/hydra/card/action failed: st={st}, body={body!r}"
+            act_obj = json.loads(body)
+            assert act_obj["ok"] is True and act_obj["out"] == "card-ok", f"action mismatch: {act_obj}"
+
+            # 12. Invalid /hydra/card/action rejected
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/hydra/card/action&id=../bad&index=0")
+            bad_obj = json.loads(body)
+            assert bad_obj.get("ok") is False or "error" in bad_obj, f"bad id not rejected: {bad_obj}"
+            st, _, body = invoke_cgi("GET", query_string=f"u={token}&api=/hydra/card/action&id=demo_mod&index=5")
+            bad_idx = json.loads(body)
+            assert bad_idx.get("ok") is False or "error" in bad_idx, f"bad index not rejected: {bad_idx}"
+
+    print("[PASS] Standalone Console v3.7 syntax & live CGI smoke tests passed")
 
 
 def check_demo_module(sh_bin: str) -> None:
@@ -543,7 +579,7 @@ def check_v217_fixes() -> None:
 
 def check_v218_features() -> None:
     selinux_c = (REPO_ROOT / "kernel" / "feature" / "selinux_hide.c").read_text(encoding="utf-8")
-    assert "int ret = orig_sel_open_handle_status(inode, filp);\n    if (ret)\n        return ret;" in selinux_c
+    assert "int ret = READ_ONCE(orig_sel_open_handle_status)(inode, filp);\n    if (ret)\n        return ret;" in selinux_c
 
     boot_patch_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "boot_patch.rs").read_text(encoding="utf-8")
     assert "version.0 == 5 && version.1 >= 10 || version.0 > 5" in boot_patch_rs
@@ -593,6 +629,76 @@ def check_v218_features() -> None:
     print("[PASS] v2.18 upstream patches, minimalist splash, late-load loop, app audit, ext cards & console v3.6 checks passed")
 
 
+def check_v219_features() -> None:
+    # PR #4141
+    selinux_c = (REPO_ROOT / "kernel" / "feature" / "selinux_hide.c").read_text(encoding="utf-8")
+    for tok in (
+        "static int hook_selinux_write(",
+        "READ_ONCE(orig_context_write)",
+        "READ_ONCE(orig_access_write)",
+        "READ_ONCE(orig_sel_open_handle_status)",
+    ):
+        assert tok in selinux_c, f"selinux_hide.c missing {tok}"
+    assert "orig_context_write = NULL;" not in selinux_c
+    assert "orig_access_write = NULL;" not in selinux_c
+    assert "orig_sel_open_handle_status = NULL;" not in selinux_c
+
+    # PR #4137
+    mod_rs = (REPO_ROOT / "userspace" / "ksud" / "src" / "module.rs").read_text(encoding="utf-8")
+    for tok in ("fn ensure_module_dir(", "pub fn init_module_dirs()", "O_NOFOLLOW", "0o755"):
+        assert tok in mod_rs, f"module.rs missing {tok}"
+    assert "crate::module::init_module_dirs();" in (REPO_ROOT / "userspace" / "ksud" / "src" / "init_event.rs").read_text(encoding="utf-8")
+    assert "crate::module::init_module_dirs();" in (REPO_ROOT / "userspace" / "ksud" / "src" / "late_load.rs").read_text(encoding="utf-8")
+
+    # PR #4133
+    webui_kt = (SRC_DIR / "ui" / "webui" / "WebUIActivity.kt").read_text(encoding="utf-8")
+    for tok in ("RETAIN_BRIDGE_WRAPPERS", "addDocumentStartJavaScript", "DOCUMENT_START_SCRIPT"):
+        assert tok in webui_kt, f"WebUIActivity.kt missing {tok}"
+
+    # Direction 2: Quick Settings Quiet Tile + Batch Per-App Audit v2
+    assert (SRC_DIR / "HydraQuietTileService.kt").is_file()
+    assert (RES_DIR / "drawable" / "ic_hydra_quiet_tile.xml").is_file()
+    manifest = (REPO_ROOT / "manager" / "app" / "src" / "main" / "AndroidManifest.xml").read_text(encoding="utf-8")
+    assert 'android:name=".HydraQuietTileService"' in manifest
+    assert "android.permission.BIND_QUICK_SETTINGS_TILE" in manifest
+    proguard = (REPO_ROOT / "manager" / "app" / "proguard-rules.pro").read_text(encoding="utf-8")
+    assert "-keep class com.rifsxd.ksunext.HydraQuietTileService { *; }" in proguard
+
+    audit_kt = (SRC_DIR / "ui" / "screen" / "HydraAppAuditCard.kt").read_text(encoding="utf-8")
+    for tok in ("SENSITIVE_PKG_KEYWORDS", "runBatchSensitiveAudit", "buildBatchAuditReport", "copyHydraText"):
+        assert tok in audit_kt, f"HydraAppAuditCard.kt missing {tok}"
+
+    # Direction 3: Declarative card validator, dual console v3.7, community docs
+    ext_kt = (SRC_DIR / "ui" / "screen" / "HydraModExtCard.kt").read_text(encoding="utf-8")
+    assert "parseHydraCardJson" in ext_kt and "showValidator" in ext_kt
+
+    parasite_kt = (SRC_DIR / "ParasiteService.kt").read_text(encoding="utf-8")
+    for tok in ('"/api/hydra/cards"', '"/api/hydra/card/action"', '.put("version", "2.19")'):
+        assert tok in parasite_kt, f"ParasiteService.kt missing {tok}"
+
+    matrix = json.loads((REPO_ROOT / "community" / "device-matrix.json").read_text(encoding="utf-8"))
+    assert matrix["matrixVersion"] == "2.19" and matrix["consoleVersion"] == "v3.7"
+    guide = (REPO_ROOT / "community" / "hydra-module-guide.md").read_text(encoding="utf-8")
+    assert "hydrasu-card-v1" in guide and "v3.7" in guide
+
+    new_keys = (
+        "hydra_quiet_tile_label", "hydra_quiet_tile_on", "hydra_quiet_tile_off", "hydra_quiet_tile_unavailable",
+        "hydra_audit_batch_btn", "hydra_audit_batch_running", "hydra_audit_batch_summary",
+        "hydra_audit_batch_empty", "hydra_audit_batch_global_warn", "hydra_audit_batch_fix_btn",
+        "hydra_audit_batch_fix_done", "hydra_audit_copy_report", "hydra_audit_report_copied",
+        "hydra_ext_cards_empty", "hydra_ext_validate_btn", "hydra_ext_validate_title",
+        "hydra_ext_validate_pass", "hydra_ext_validate_fail", "hydra_ext_validate_sample",
+    )
+    for res_dir in ("values", "values-zh-rCN"):
+        xml_txt = (RES_DIR / res_dir / "strings.xml").read_text(encoding="utf-8")
+        for key in new_keys:
+            m = re.search(rf'name="{key}">(.*?)</string>', xml_txt, re.S)
+            assert m, f"Missing {key} in {res_dir}/strings.xml"
+            assert "!" not in m.group(1) and "！" not in m.group(1)
+
+    print("[PASS] v2.19 upstream patches, quiet tile, batch audit v2, card validator & console v3.7 checks passed")
+
+
 def main() -> int:
     sh_bin = find_sh()
     check_standalone_archive_and_cgi(sh_bin)
@@ -605,6 +711,7 @@ def main() -> int:
     check_v216_magica_beta()
     check_v217_fixes()
     check_v218_features()
+    check_v219_features()
     print("\nALL HYDRASU REGRESSION CHECKS PASSED")
     return 0
 

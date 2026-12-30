@@ -40,3 +40,6 @@
 
 # HydraSU Magica (AppZygote late-load Beta)
 -keep class com.rifsxd.ksunext.magica.** { *; }
+
+# HydraSU Quick Settings Quiet Tile
+-keep class com.rifsxd.ksunext.HydraQuietTileService { *; }

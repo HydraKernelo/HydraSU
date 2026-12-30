@@ -696,4 +696,23 @@
   <string name="hydra_ext_cards_desc">自动从已启用模块的 hydra_card.json 渲染状态与快捷动作。</string>
   <string name="hydra_ext_action_ok">动作执行完成</string>
   <string name="hydra_ext_action_fail">动作执行失败</string>
+  <string name="hydra_quiet_tile_label">临检静音</string>
+  <string name="hydra_quiet_tile_on">已开启</string>
+  <string name="hydra_quiet_tile_off">未开启</string>
+  <string name="hydra_quiet_tile_unavailable">Root 不可用</string>
+  <string name="hydra_audit_batch_btn">批量扫描</string>
+  <string name="hydra_audit_batch_running">扫描中...</string>
+  <string name="hydra_audit_batch_summary">敏感应用 %1$d 个 · 已隔离 %2$d · 未隔离 %3$d · 已授 Root %4$d</string>
+  <string name="hydra_audit_batch_empty">未检测到匹配的金融、支付、游戏或检测类应用。</string>
+  <string name="hydra_audit_batch_global_warn">全局隐匿待处理项：%1$d</string>
+  <string name="hydra_audit_batch_fix_btn">一键隔离 %1$d 个</string>
+  <string name="hydra_audit_batch_fix_done">已为 %1$d 个应用开启卸载隔离</string>
+  <string name="hydra_audit_copy_report">复制报告</string>
+  <string name="hydra_audit_report_copied">诊断报告已复制</string>
+  <string name="hydra_ext_cards_empty">暂无已启用模块提供 hydra_card.json，可使用下方工具校验与预览卡片配置。</string>
+  <string name="hydra_ext_validate_btn">校验并预览 JSON</string>
+  <string name="hydra_ext_validate_title">校验 hydra_card.json</string>
+  <string name="hydra_ext_validate_pass">结构校验通过（hydrasu-card-v1）</string>
+  <string name="hydra_ext_validate_fail">校验失败</string>
+  <string name="hydra_ext_validate_sample">填入示例</string>
 </resources>
