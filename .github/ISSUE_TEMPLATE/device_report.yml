@@ -1,0 +1,69 @@
+name: Verified Device Report / 实机兼容上报
+description: Report a device running HydraSU stably so we can list it on hydrasu.bot.cd / 上报实测稳定运行机型
+title: "[Device] "
+labels: ["device-report"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Submit your working device setup to help other users verify compatibility and get listed on the official website credits wall (`https://hydrasu.bot.cd/`).
+        提交稳定运行的机型配置，帮助更多同款机友放心使用，并可收录至官网致谢与兼容榜。
+  - type: input
+    id: device
+    attributes:
+      label: Device Model / 机型
+      placeholder: e.g. Xiaomi 14 Pro / OnePlus 13
+    validations:
+      required: true
+  - type: input
+    id: android_version
+    attributes:
+      label: Android & ROM Version / 安卓与系统版本
+      placeholder: e.g. Android 15 / HyperOS 2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: kmi
+    attributes:
+      label: Kernel KMI / 内核 KMI
+      options:
+        - android12-5.10
+        - android13-5.10
+        - android13-5.15
+        - android14-5.15
+        - android14-6.1
+        - android15-6.6
+        - android16-6.12
+        - android17-6.18
+    validations:
+      required: true
+  - type: input
+    id: hydra_version
+    attributes:
+      label: HydraSU Version / HydraSU 版本
+      placeholder: e.g. v2.19 (40219)
+    validations:
+      required: true
+  - type: checkboxes
+    id: features
+    attributes:
+      label: Verified Features / 已实测正常的功能
+      options:
+        - label: Direct Install / Boot Patch (LKM)
+        - label: 0s Kernel Hide (uname / pathhide)
+        - label: SUSFS Guard LKM
+        - label: Standalone Console (Managerless Mode)
+        - label: Hydra Rescue Shield (A/B Backup)
+        - label: Quiet Mode Quick Settings Tile
+        - label: Batch Sensitive App Audit
+        - label: Magica Late-Load (Beta, Permissive only)
+  - type: input
+    id: credit_name
+    attributes:
+      label: Display Name for Credits Wall (Optional) / 致谢墙展示昵称（可选）
+      placeholder: Leave blank to use your GitHub username
+  - type: textarea
+    id: notes
+    attributes:
+      label: Daily Usage Notes / 补充说明
+      placeholder: Share any helpful notes, migration feedback, or minor quirks.
