@@ -536,6 +536,88 @@
         </div>
       </section>
 
+      <!-- Positioning Comparison & Device Wall -->
+      <section class="section" id="compare">
+        <div class="container">
+          <div class="section-header">
+            <span class="section-kicker" data-i18n="cmp.kicker">Positioning</span>
+            <h2 class="section-title" data-i18n="cmp.title">核心定位对比</h2>
+            <p class="section-desc" data-i18n="cmp.desc">不同内核级 Root 项目各有侧重。HydraSU 专注纯 GKI 2.0 LKM 免编译、卸载管理器后网页可控与双槽救砖兜底。</p>
+          </div>
+
+          <div class="table-wrap">
+            <table class="data-table">
+              <thead>
+                <tr>
+                  <th data-i18n="cmp.colDim">对比维度</th>
+                  <th>HydraSU</th>
+                  <th>KernelSU</th>
+                  <th>KernelSU-Next</th>
+                  <th>SukiSU Nova</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td data-i18n="cmp.r1k">核心目标</td>
+                  <td data-i18n="cmp.r1h">GKI 2.0 纯 LKM（免编译）</td>
+                  <td data-i18n="cmp.r1a">GKI 2.0 官方基座</td>
+                  <td data-i18n="cmp.r1b">GKI 2.0 增强基座</td>
+                  <td data-i18n="cmp.r1c">GKI 2.0 + 非 GKI 回移植</td>
+                </tr>
+                <tr>
+                  <td data-i18n="cmp.r2k">无管理器网页控端</td>
+                  <td data-i18n="cmp.r2h">内置（Standalone Console v3.7）</td>
+                  <td data-i18n="cmp.no">无</td>
+                  <td data-i18n="cmp.no">无</td>
+                  <td data-i18n="cmp.no">无</td>
+                </tr>
+                <tr>
+                  <td data-i18n="cmp.r3k">双槽按键自动救砖</td>
+                  <td data-i18n="cmp.r3h">内置（6 次音量减 + Fastboot 包）</td>
+                  <td data-i18n="cmp.safeOnly">仅安全模式</td>
+                  <td data-i18n="cmp.safeOnly">仅安全模式</td>
+                  <td data-i18n="cmp.safeOnly">仅安全模式</td>
+                </tr>
+                <tr>
+                  <td data-i18n="cmp.r4k">0 秒隐匿与批量过检</td>
+                  <td data-i18n="cmp.r4h">内置（10004/10005 + 批量 v2）</td>
+                  <td data-i18n="cmp.r4a">需手动搭模块</td>
+                  <td data-i18n="cmp.r4b">部分</td>
+                  <td data-i18n="cmp.r4c">内置扩展中心</td>
+                </tr>
+                <tr>
+                  <td data-i18n="cmp.r5k">下拉临检静音磁贴</td>
+                  <td data-i18n="cmp.r5h">内置（HydraQuietTileService）</td>
+                  <td data-i18n="cmp.no">无</td>
+                  <td data-i18n="cmp.no">无</td>
+                  <td data-i18n="cmp.no">无</td>
+                </tr>
+                <tr>
+                  <td data-i18n="cmp.r6k">非 GKI 老内核（4.14 / 3.x）</td>
+                  <td data-i18n="cmp.notTarget">不作为目标</td>
+                  <td data-i18n="cmp.notTarget">不作为目标</td>
+                  <td data-i18n="cmp.notTarget">不作为目标</td>
+                  <td data-i18n="cmp.r6c">支持（需自编内核）</td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="subpanel" style="margin-top:24px;">
+            <div class="verify-row">
+              <div class="verify-info">
+                <span class="verify-title" data-i18n="wall.title">透明构建与社区实测机型征集</span>
+                <span class="card-body" data-i18n="wall.desc">全部源码与 GitHub Actions 构建流水线公开透明，固定 0x307 官方签名校验，零广告零遥测。如果你已在主力机稳定日用 HydraSU，欢迎提交机型与 KMI，我们将整理收录进官网致谢墙。</span>
+              </div>
+              <div class="btn-group" style="margin-top:0;">
+                <a class="btn btn-primary btn-sm" href="https://github.com/HydraKernelo/HydraSU/issues/new?template=device_report.yml" target="_blank" rel="noopener noreferrer" data-i18n="wall.submit">提交我的实测机型</a>
+                <button type="button" class="btn btn-secondary btn-sm" data-goto-view="thanks" data-i18n="wall.credits">查看社区致谢墙</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
       <!-- FAQ -->
       <section class="section" id="faq">
         <div class="container">
@@ -606,6 +688,7 @@
               <button type="button" class="seg-btn" role="tab" data-guide="upgrade" aria-selected="false" data-i18n="guide.tabUpgrade">升级 LKM 驱动</button>
               <button type="button" class="seg-btn" role="tab" data-guide="ultimate" aria-selected="false" data-i18n="guide.tabUltimate">无管理器模式</button>
               <button type="button" class="seg-btn" role="tab" data-guide="susfs" aria-selected="false" data-i18n="guide.tabSusfs">SuSFS LKM</button>
+              <button type="button" class="seg-btn" role="tab" data-guide="migrate" aria-selected="false" data-i18n="guide.tabMigrate">从 KSU 迁移</button>
               <button type="button" class="seg-btn" role="tab" data-guide="build" aria-selected="false" data-i18n="guide.tabBuild">源码与救砖</button>
             </div>
           </div>
@@ -656,7 +739,7 @@ fastboot reboot</pre>
               <article class="card">
                 <span class="step-num">STEP 01</span>
                 <h3 class="card-title" data-i18n="g.u1t">覆盖安装新版 APK</h3>
-                <p class="card-body" data-i18n="g.u1b">下载最新版 HydraSU APK 并覆盖安装。v2.08 主页会自动对比内核运行标签与内置驱动能力，当检测到旧版 LKM 时直接弹出更新提示。</p>
+                <p class="card-body" data-i18n="g.u1b">下载最新版 HydraSU APK 并覆盖安装。v2.19 主页会自动对比内核运行标签与内置驱动能力，当检测到旧版 LKM 时直接弹出更新提示。</p>
               </article>
               <article class="card">
                 <span class="step-num">STEP 02</span>
@@ -677,7 +760,7 @@ fastboot reboot</pre>
               <article class="card">
                 <span class="step-num">STEP 01</span>
                 <h3 class="card-title" data-i18n="g.l1t">运行向导刷入双模块</h3>
-                <p class="card-body" data-i18n="g.l1b">打开隐匿体检或设置中的「极致隐藏向导」，确认停用寄生服务并自动刷入内置 AutoStart v2.5 与 Standalone Console v3.2。</p>
+                <p class="card-body" data-i18n="g.l1b">打开隐匿体检或设置中的「极致隐藏向导」，确认停用寄生服务并自动刷入内置 AutoStart v2.5 与 Standalone Console v3.7。</p>
               </article>
               <article class="card">
                 <span class="step-num">STEP 02</span>
@@ -711,7 +794,7 @@ fastboot reboot</pre>
               <article class="card">
                 <span class="step-num">STEP 01</span>
                 <h3 class="card-title" data-i18n="g.s1t">全 8 路 SuSFS LKM 同步内置</h3>
-                <p class="card-body" data-i18n="g.s1b">已同步 KernelSU-Next 上游最新 dev 分支（233dc619bd），CI 同步产出 android12-5.10 至 android17-6.18 的 susfs_guard_lkm.ko。</p>
+                <p class="card-body" data-i18n="g.s1b">v2.19 已同步最新上游稳态修复，CI 同步产出 android12-5.10 至 android17-6.18 全 8 路 susfs_guard_lkm.ko。</p>
               </article>
               <article class="card">
                 <span class="step-num">STEP 02</span>
@@ -735,7 +818,37 @@ su -c 'uname -r; head -n 1 /proc/version'</pre>
             </div>
           </div>
 
-          <!-- Sub-tab 5: Build & Rescue -->
+          <!-- Sub-tab 5: Migrate from KSU -->
+          <div class="guide-panel" id="guide-migrate">
+            <div class="guide-grid">
+              <article class="card">
+                <span class="step-num">STEP 01</span>
+                <h3 class="card-title" data-i18n="g.m1t">备份原厂镜像（保留原有模块）</h3>
+                <p class="card-body" data-i18n="g.m1b">准备当前系统对应版本的原厂 boot.img 或 init_boot.img 作为兜底。从 KernelSU / KernelSU-Next 迁移时，/data/adb/modules 目录会完整保留，无需重装现有模块。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 02</span>
+                <h3 class="card-title" data-i18n="g.m2t">安装官方签名 APK 并直接安装 LKM</h3>
+                <p class="card-body" data-i18n="g.m2b">安装 HydraSU（独立包名 io.hydra.kernel，签名 size 0x307），前往「主页 → 安装 → 直接安装（推荐）」自动匹配当前 KMI 并触发干净原厂双槽备份。</p>
+              </article>
+              <article class="card">
+                <span class="step-num">STEP 03</span>
+                <h3 class="card-title" data-i18n="g.m3t">重启校验并清理旧依赖</h3>
+                <p class="card-body" data-i18n="g.m3b">重启一次后确认 hydra_uname 与 hydra_pathhide 就绪，在「Hydra → 隐匿防护 → 批量扫描」为敏感应用补齐隔离；旧版 SELinux Fix 模块可直接卸载。</p>
+              </article>
+            </div>
+
+            <div class="cmd-block">
+              <div class="cmd-head">
+                <span class="cmd-title" data-i18n="g.cmdMigrateTitle">迁移后状态与救砖备份校验命令</span>
+                <button type="button" class="btn btn-secondary btn-sm copy-btn" data-copy="su -c 'ksud feature list'&#10;su -c 'ksud rescue status'" data-i18n="common.copy">复制</button>
+              </div>
+              <pre class="cmd-pre mono">su -c 'ksud feature list'
+su -c 'ksud rescue status'</pre>
+            </div>
+          </div>
+
+          <!-- Sub-tab 6: Build & Rescue -->
           <div class="guide-panel" id="guide-build">
             <div class="guide-grid">
               <article class="card">
